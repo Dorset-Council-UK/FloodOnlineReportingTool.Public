@@ -27,16 +27,30 @@
 
                 <GdsRadios @bind-Value="Model.IsPeakDepthKnownId">
                     <GdsRadioItem>
-                        <GdsInputRadio Value="@RecordStatusIds.Yes" />
+                        <GdsInputRadio Value="@RecordStatusIds.Yes" ConditionalId="conditional-depth-known" />
                         <GdsRadioLabel Text="Yes" />
                     </GdsRadioItem>
-
+                    <GdsRadioConditional Id="conditional-depth-known">
+                        <GdsFormGroup>
+                            <GdsLabel Text="What is the depth?" />
+                            <GdsHint>Total centimetres, Example: 5</GdsHint>
+                            <GdsErrorMessage />
+                            <div class="govuk-input__wrapper">
+                                <GdsInputText @bind-Value="Model.PeakCentimetresText" class="govuk-input govuk-input--width-3" spellcheck="false" inputmode="numeric" />
+                                <div class="govuk-input__suffix" aria-hidden="true">cm</div>
+                            </div>
+                            @if (Model.PeakCentimetres.HasValue)
+                            {
+                                <p>This is roughly equal to @Model.PeakFeetAndInches</p>
+                            }
+                        </GdsFormGroup>
+                    </GdsRadioConditional>
                     <GdsRadioItem>
                         <GdsInputRadio Value="@RecordStatusIds.No" />
                         <GdsRadioLabel Text="No" />
                     </GdsRadioItem>
                 </GdsRadios>
-             
+
             </GdsFieldsetGroup>
         </GdsFormGroup>
 
