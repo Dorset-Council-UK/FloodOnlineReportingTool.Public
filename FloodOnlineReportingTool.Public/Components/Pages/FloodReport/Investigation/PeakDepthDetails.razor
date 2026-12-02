@@ -1,0 +1,46 @@
+﻿@using FloodOnlineReportingTool.Database.Models.Status
+<div id="peak-depth-form">
+
+
+    <EditForm EditContext="@_editContext" OnValidSubmit="OnValidSubmit" OnInvalidSubmit="OnInvalidSubmit" FormName="Peak depth form">
+        <FluentValidationValidator />
+        <GdsErrorSummary />
+
+        <ValidationSummary />
+        <GdsHint>
+            <div>You will have the option to add a maximum depth for a particular location.</div>
+            <div>You may be able to measure the depth from a tide mark on a wall.</div>
+        </GdsHint>
+        <GdsErrorMessage />
+
+        <GdsFormGroup>
+            <GdsLabel Text="Describe the location of the depth" />
+            <GdsHint>Be as succinct as possible. Example: Kitchen facing back garden with drain</GdsHint>
+            <InputText id="depthLocation"
+                       class="govuk-input"
+                       @bind-Value="Model.DepthLocation" />
+        </GdsFormGroup>
+
+        <GdsFormGroup>
+            <GdsFieldsetGroup>
+                <GdsFieldsetLegend>Do you know how deep the water was?</GdsFieldsetLegend>
+
+                <GdsRadios @bind-Value="Model.IsPeakDepthKnownId">
+                    <GdsRadioItem>
+                        <GdsInputRadio Value="@RecordStatusIds.Yes" />
+                        <GdsRadioLabel Text="Yes" />
+                    </GdsRadioItem>
+
+                    <GdsRadioItem>
+                        <GdsInputRadio Value="@RecordStatusIds.No" />
+                        <GdsRadioLabel Text="No" />
+                    </GdsRadioItem>
+                </GdsRadios>
+             
+            </GdsFieldsetGroup>
+        </GdsFormGroup>
+
+        <p><GdsButton IsSubmit="true" PreventDoubleClick="true" Text="Save" /></p>
+
+    </EditForm>
+</div>

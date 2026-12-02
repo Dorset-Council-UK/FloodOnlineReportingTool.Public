@@ -3,38 +3,44 @@ using FloodOnlineReportingTool.Database.Models.Investigate;
 using FloodOnlineReportingTool.Database.Models.Status;
 using FloodOnlineReportingTool.Database.Repositories;
 using FloodOnlineReportingTool.Public.Models;
+using FloodOnlineReportingTool.Public.Models.FloodReport.Investigation;
 using FloodOnlineReportingTool.Public.Models.Order;
 using GdsBlazorComponents;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.AspNetCore.Components.Server.ProtectedBrowserStorage;
+using Microsoft.AspNetCore.Components.Web;
 
 namespace FloodOnlineReportingTool.Public.Components.Pages.FloodReport.Investigation;
 
 [Authorize]
 public partial class PeakDepthsPage(
     ILogger<PeakDepthsPage> logger,
-    ICommonRepository commonRepository,
     ProtectedSessionStorage protectedSessionStorage,
     NavigationManager navigationManager
 ) : IAsyncDisposable
 {
-    private List<Models.FloodReport.Investigation.PeakDepth> Model { get; set; } = default!;
+    private PeakDepthsViewModel Model { get; set; } = default!;
     private bool _showPeakDepthForm = false;
     public string Title { get; set; } = InvestigationPages.PeakDepthsPage.Title;
 
+    [SupplyParameterFromQuery]
     private bool FromSummary { get; set; }
+
     private PageInfo NextPage => FromSummary
         ? InvestigationPages.Summary
         : InvestigationPages.ServiceImpact;
     private PageInfo? PreviousPage;
 
+    public bool IsEditing = false;
     private EditContext _editContext = default!;
     private readonly CancellationTokenSource _cts = new();
     private bool _isLoading = true;
 
-    private Models.FloodReport.Investigation.PeakDepth PeakDepthModel = new();
+    private PeakDepthDetailsViewModel PeakDepthModel = new();
+
+    private PeakDepthDetailsViewModel? _editingOriginal;
 
     public async ValueTask DisposeAsync()
     {
@@ -67,47 +73,78 @@ public partial class PeakDepthsPage(
         {
             // Set any previously entered data
             var investigation = await GetInvestigation();
-
+            
             PreviousPage = investigation.WarningSources.Contains(FloodMitigationIds.FloodlineWarning)
                 ? InvestigationPages.Floodline
                 : InvestigationPages.WarningSources;
 
-            Model = investigation.InvestigationPeakDepths?
-                .Select(peakDepth => new Models.FloodReport.Investigation.PeakDepth
+            Model.PeakDepths = investigation.InvestigationPeakDepths?
+                .Select(peakDepth => new PeakDepthDetailsViewModel
                 {
                     DepthLocation = peakDepth.DepthLocation,
-                    PeakCentimetresText = peakDepth.PeakCentimetres?.ToString(),
+                    PeakCentimetresText = peakDepth.PeakCentimetres?.ToString(System.Globalization.CultureInfo.CurrentCulture),
+                    IsPeakDepthKnownId = peakDepth.IsPeakDepthKnownId,
                 })
                 .ToList()
-                ?? new List<Models.FloodReport.Investigation.PeakDepth>();
+                ?? [];
 
-            logger.LogInformation(
-                "InvestigationPeakDepths: {SourceCount}, Model: {ModelCount}",
-                investigation.InvestigationPeakDepths?.Count ?? 0,
-                Model.Count);
+            logger.LogInformation("Number of peak depths: {NumberOfDepths}",Model.PeakDepths.Count);
 
             _isLoading = false;
             StateHasChanged();
         }
     }
 
-    private Task AddPeakDepth(Models.FloodReport.Investigation.PeakDepth peakDepth)
+    private void BeginAddPeakDepth(MouseEventArgs _)
     {
-        Model.Add(peakDepth);
-        _showPeakDepthForm = false;
-        return Task.CompletedTask;
-    }
-
-    private Task RemovePeakDepth(Models.FloodReport.Investigation.PeakDepth peakDepth)
-    {
-        Model.Remove(peakDepth);
-        return Task.CompletedTask;
-    }
-
-    private void ShowAddForm()
-    {
+        PeakDepthModel = new PeakDepthDetailsViewModel();
+        IsEditing = false;
         _showPeakDepthForm = true;
+    }
 
+    private void BeginEditPeakDepth(PeakDepthDetailsViewModel peakDepth)
+    {
+        _editingOriginal = peakDepth;
+
+        PeakDepthModel = new PeakDepthDetailsViewModel()
+        {
+                DepthLocation = peakDepth.DepthLocation,
+                PeakCentimetresText = peakDepth.PeakCentimetresText,
+                IsPeakDepthKnownId = peakDepth.IsPeakDepthKnownId
+        };
+        IsEditing = true;
+        _showPeakDepthForm = true;
+    }   
+
+    private Task SaveEditedPeakDepth(PeakDepthDetailsViewModel updatedPeakDepth)
+    {
+        ArgumentNullException.ThrowIfNull(updatedPeakDepth);
+
+        if (_editingOriginal != null)
+        {
+            _editingOriginal.DepthLocation = updatedPeakDepth.DepthLocation;
+            _editingOriginal.PeakCentimetresText = updatedPeakDepth.PeakCentimetresText;
+            _editingOriginal.IsPeakDepthKnownId = updatedPeakDepth.IsPeakDepthKnownId;
+        }
+        _showPeakDepthForm = false;
+        IsEditing = false;
+        PeakDepthModel = new PeakDepthDetailsViewModel();
+        return Task.CompletedTask;
+    }
+
+    private Task SaveAddedPeakDepth(PeakDepthDetailsViewModel peakDepth)
+    {
+        peakDepth.IsPeakDepthKnownId = RecordStatusIds.Yes;
+        Model.PeakDepths.Add(peakDepth);
+        _showPeakDepthForm = false;
+        PeakDepthModel = new PeakDepthDetailsViewModel();
+        return Task.CompletedTask;
+    }
+
+    private Task RemovePeakDepth(PeakDepthDetailsViewModel peakDepth)
+    {
+        //Model.Remove(peakDepth);
+        return Task.CompletedTask;
     }
     private async Task<InvestigationDto> GetInvestigation()
     {
@@ -122,5 +159,24 @@ public partial class PeakDepthsPage(
 
         logger.LogWarning("Investigation was not found in the protected storage.");
         return new InvestigationDto();
+    }
+
+    protected async Task OnContinue()
+    {
+        var investigation = await GetInvestigation();
+        var updatedPeakDepths = Model.PeakDepths.Select(peakDepth => new InvestigationPeakDepth
+        {
+            IsPeakDepthKnownId = peakDepth.IsPeakDepthKnownId ?? RecordStatusIds.Yes,
+            DepthLocation = peakDepth.DepthLocation ?? string.Empty,
+            PeakCentimetres = peakDepth.PeakCentimetres,
+        }).ToList();
+
+        var updatedInvestigation = investigation with
+        {
+            InvestigationPeakDepths = updatedPeakDepths,
+        };
+
+        await protectedSessionStorage.SetAsync(SessionConstants.Investigation, updatedInvestigation);
+        navigationManager.NavigateTo(NextPage.Url);
     }
 }

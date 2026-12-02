@@ -1,12 +1,13 @@
 ﻿@page "/floodreport/investigation/peakdepthspage"
-<h3>Peak depths</h3>
+@using FloodOnlineReportingTool.Public.Models.FloodReport.Investigation
+<h1>Peak depths</h1>
 
 
-@if (Model?.Any() == true)
+@if (Model.PeakDepths.Any())
 {
-    <p>@Model.Count() items found</p>
+    <p>@Model.PeakDepths.Count() items found</p>
 
-    <GdsTable T="FloodOnlineReportingTool.Public.Models.FloodReport.Investigation.PeakDepth" Items="@Model" Density="GdsTableDensity.SmallTextUntilTablet">
+    <GdsTable T="@PeakDepthDetailsViewModel" Items="@Model.PeakDepths" Density="GdsTableDensity.SmallTextUntilTablet">
         <HeaderContent>
             <GdsTableTh>Depth location</GdsTableTh>
             <GdsTableTh>Depth</GdsTableTh>
@@ -16,9 +17,22 @@
             <GdsTableTd Value="@(item.DepthLocation ?? "-")" />
             <GdsTableTd Value="@(item.PeakCentimetresNumber.HasValue ? $"{item.PeakCentimetresNumber} cm" : "-")" />
             <GdsTableTd>
-                <a class="govuk-link" href="" @onclick="() => RemovePeakDepth(item)" @onclick:preventDefault>
-                    Remove<span class="govuk-visually-hidden"> peak depth @(item.DepthLocation ?? "entry")</span>
-                </a>
+
+                <GdsButton 
+                    IsSubmit="false" 
+                    CssClass="govuk-link" 
+                    @onclick="() => RemovePeakDepth(item)" 
+                    Text="Remove" 
+                    aria-label="@($"Remove peak depth {item.DepthLocation ?? "entry"}")" />
+              
+                <GdsButton 
+                    IsSubmit="false" 
+                    CssClass="govuk-link" 
+                    @onclick="() => BeginEditPeakDepth(item)" 
+                    Text="Edit" 
+                    aria-label="@($"Edit peak depth {item.DepthLocation ?? "entry"}")" />
+
+         
             </GdsTableTd>
         </RowTemplate>
     </GdsTable>
@@ -31,14 +45,22 @@ else
     <p>No items found</p>
 }
 
-<GdsButton onclick="ShowAddForm"
-           aria-expanded="@_showPeakDepthForm"
-           aria-controls="peak-depth-form"
+<GdsButton IsSubmit="false" OnClick="@BeginAddPeakDepth"
            Text="Add Peak Depth">
 </GdsButton>
 
 @if (_showPeakDepthForm)
 {
-    <PeakDepth OnAdd="AddPeakDepth"
-               Item="@PeakDepthModel" />
+    <PeakDepthDetails 
+        OnAdd="@SaveAddedPeakDepth" 
+        OnEdit="@SaveEditedPeakDepth"
+        Item="@PeakDepthModel" 
+        Editing="@IsEditing" />
 }
+
+<p>
+    <GdsButton IsSubmit="false" OnClick="@OnContinue"
+               Text="Continue">
+    </GdsButton>
+
+</p>
