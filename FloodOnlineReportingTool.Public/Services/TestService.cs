@@ -143,27 +143,27 @@ internal sealed class TestService(
                     {
                         InvestigationId = investigationId,
                         IsPeakDepthKnownId = Database.Models.Status.RecordStatusIds.No,
-                        PeakCentimetres = 44,
+                        PeakCentimetres = null,
                         DepthLocation = "Living Room",
                     },
                     new()
                     {
                         InvestigationId = investigationId,
-                        IsPeakDepthKnownId = Database.Models.Status.RecordStatusIds.NotSure,
+                        IsPeakDepthKnownId = Database.Models.Status.RecordStatusIds.Yes,
                         PeakCentimetres = 21,
                         DepthLocation = "Bathroom",
                     },
                     new()
                     {
                         InvestigationId = investigationId,
-                        IsPeakDepthKnownId = Database.Models.Status.RecordStatusIds.No,
+                        IsPeakDepthKnownId = Database.Models.Status.RecordStatusIds.Yes,
                         PeakCentimetres = 40,
                         DepthLocation = "Bedroom",
                     },
                     new()
                     {
                         InvestigationId = investigationId,
-                        IsPeakDepthKnownId = Database.Models.Status.RecordStatusIds.NotSure,
+                        IsPeakDepthKnownId = Database.Models.Status.RecordStatusIds.Yes,
                         PeakCentimetres = 21,
                         DepthLocation = "Garage",
                     },
