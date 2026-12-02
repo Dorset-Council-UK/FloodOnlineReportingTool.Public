@@ -4,9 +4,9 @@ using FluentValidation;
 
 namespace FloodOnlineReportingTool.Public.Validators.Investigation;
 
-public class PeakDepthValidator : AbstractValidator<PeakDepth>
+public class PeakDepthDetailsValidator : AbstractValidator<PeakDepthDetailsViewModel>
 {
-    public PeakDepthValidator()
+    public PeakDepthDetailsValidator()
     {
         RuleFor(o => o.IsPeakDepthKnownId)
             .NotEmpty()
