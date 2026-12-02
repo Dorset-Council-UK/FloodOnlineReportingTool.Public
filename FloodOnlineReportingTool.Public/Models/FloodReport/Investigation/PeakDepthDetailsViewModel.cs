@@ -3,19 +3,22 @@ using System.Globalization;
 
 namespace FloodOnlineReportingTool.Public.Models.FloodReport.Investigation;
 
-public class PeakDepth
+public class PeakDepthDetailsViewModel
 {
+    [GdsFieldErrorClass(GdsFieldTypes.Input)]
+    public string? DepthLocation { get; set; }
+
     [GdsFieldErrorClass(GdsFieldTypes.Radio)]
     public Guid? IsPeakDepthKnownId { get; set; }
 
     [GdsFieldErrorClass(GdsFieldTypes.Input)]
     public string? PeakCentimetresText { get; set; }
+
     public float? PeakCentimetresNumber => ToFloat(PeakCentimetresText);
     public int? PeakCentimetres => WholeNumberInt(PeakCentimetresNumber);
     public string PeakFeetAndInches => PeakCentimetres.ConvertMeasurementToDisplayString(StringExtensions.MeasurementDisplayType.FeetAndInches);
 
-    [GdsFieldErrorClass(GdsFieldTypes.Input)]
-    public string? DepthLocation { get; set; }
+
 
     private static float? ToFloat(string? value)
     {
