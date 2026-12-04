@@ -17,7 +17,7 @@
     <PackageVersion Include="Blazored.FluentValidation" Version="2.2.0" />
     <PackageVersion Include="coverlet.collector" Version="10.1.1" />
     <PackageVersion Include="Dorset-Council-UK.GdsBlazorComponents" Version="4.3.0" />
-    <PackageVersion Include="Dorset-Council-UK.FloodOnlineReportingTool.Contracts" Version="6.5.0" />
+    <PackageVersion Include="Dorset-Council-UK.FloodOnlineReportingTool.Contracts" Version="7.0.0" />
     <PackageVersion Include="FluentValidation" Version="12.2.0" />
     <PackageVersion Include="FluentValidation.DependencyInjectionExtensions" Version="12.2.0" />
     <PackageVersion Include="GovukNotify" Version="8.2.0" />
