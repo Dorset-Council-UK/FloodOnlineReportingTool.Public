@@ -96,8 +96,9 @@ public partial class PropertyType(
     {
         _validationMessageStore.Clear();
 
-        var isValid = await _editContext.ValidateAsync(_cts.Token);
-        if (isValid && ValidatePropertyTypes())
+        var propertyTypesAreValid = ValidatePropertyTypes();
+        var isValid = propertyTypesAreValid && await _editContext.ValidateAsync(_cts.Token);
+        if (isValid)
         {
             await OnValidSubmit();
         }
