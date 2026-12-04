@@ -1,5 +1,6 @@
-using FloodOnlineReportingTool.Contracts.Shared;
+using FloodOnlineReportingTool.Database.Models.Contact;
 using FloodOnlineReportingTool.Database.Models.Contact.Subscribe;
+using FloodOnlineReportingTool.Database.Models.Results;
 using FloodOnlineReportingTool.Database.Repositories;
 using FloodOnlineReportingTool.Public.Models.FloodReport.Contact.Subscribe;
 using FloodOnlineReportingTool.Public.Models.Order;
@@ -117,34 +118,35 @@ public partial class Index(
                     // Connect to the existing record and skip the subscription setup steps
                     var floodReportSourceId = await scopedSessionStorage.GetFloodReportSourceId();
 
-                    var updateContactRecord = await contactRepository.LinkContactByReport(floodReportSourceId, contactRecord.Id, _cts.Token);
-                    if (!updateContactRecord.IsSuccess)
+                    var result = await contactRepository.LinkContactByReport(floodReportSourceId, contactRecord.Id, _cts.Token);
+                    string? errorMessage = result switch
                     {
-                        var errorField = _editContext.Field(nameof(Model.ContactRecord));
-                        foreach (var error in updateContactRecord.Errors)
-                        {
-                            _messageStore.Add(errorField, error);
-                        }
+                        ContactRecord => null,
+                        ContactRecordNotFound => "Could not link contact record to flood report, the contact record was not found",
+                        FloodReportSourceNotFound => "Could not link contact record to flood report, the flood report was not found",
+                    };
+                    if (errorMessage is not null)
+                    {
+                        _messageStore.Add(_editContext.Field(nameof(Model.ContactRecord)), errorMessage);
                         _editContext.NotifyValidationStateChanged();
-                    }
-                    else
-                    {
-                        var recordOwner = await subscribeRecordRepository.GetReportOwnerContactByReport(floodReportSourceId, _cts.Token);
-                        if (recordOwner == null)
-                        {
-                            // Can't proceed if not authenticated
-                            navigationManager.NavigateTo(ContactPages.Summary.Url);
-                            return;
-                        }
-
-                        // Store session info
-                        await scopedSessionStorage.SaveVerificationId(recordOwner.Id);
-
-                        // Proceed to summary
-                        var nextPageUrl = ContactPages.Summary.Url;
-                        navigationManager.NavigateTo(nextPageUrl);
                         return;
                     }
+
+                    var recordOwner = await subscribeRecordRepository.GetReportOwnerContactByReport(floodReportSourceId, _cts.Token);
+                    if (recordOwner == null)
+                    {
+                        // Can't proceed if not authenticated
+                        navigationManager.NavigateTo(ContactPages.Summary.Url);
+                        return;
+                    }
+
+                    // Store session info
+                    await scopedSessionStorage.SaveVerificationId(recordOwner.Id);
+
+                    // Proceed to summary
+                    var nextPageUrl = ContactPages.Summary.Url;
+                    navigationManager.NavigateTo(nextPageUrl);
+                    return;
                 }
 
                 // Pre-fill email if known
@@ -209,32 +211,38 @@ public partial class Index(
         };
 
         Guid? contactRecordId;
+        var errorFieldIdentifier = _editContext.Field(nameof(Model.ErrorMessage));
         var contactRecords = await contactRepository.GetContactsByReport(floodReportSourceId, _cts.Token);
         if (contactRecords.Count == 0)
         {
-            var createResult = await contactRepository.Create(_userID, floodReportSourceId, _cts.Token);
-            if (!createResult.IsSuccess)
+            var result = await contactRepository.Create(_userID, floodReportSourceId, _cts.Token);
+            (Guid? id, string? error) createOutcome = result switch
             {
-                foreach (var error in createResult.Errors)
-                {
-                    logger.LogWarning("Couldn't create a subscription record: {ErrorMessage}", error);
-                    _messageStore.Add(_editContext.Field(nameof(Model.ErrorMessage)), "Sorry, something went wrong");
-                }
+                ContactRecord contact => (contact.Id, null),
+                ContactRecordAlreadyExists => (null, "Cannot create contact record for user, a record already exists."),
+                FloodReportSourceNotFound => (null, "Cannot create contact record, no flood report found."),
+                FloodReportSourceInvalidId => (null, "Cannot create contact record with empty flood report ID."),
+            };
+            if (createOutcome.error is not null)
+            {
+                logger.LogWarning("Couldn't create a subscription record: {ErrorMessage}", createOutcome.error);
+                _messageStore.Add(errorFieldIdentifier, "Sorry, something went wrong");
                 _editContext.NotifyValidationStateChanged();
                 return;
             }
-            contactRecordId = createResult.Value.Id;
+            contactRecordId = createOutcome.id;
         }
         else
         {
             contactRecordId = contactRecords.FirstOrDefault()?.Id;
-            if (contactRecordId is null)
-            {
-                logger.LogWarning("Couldn't find a contact record for this flood report source.");
-                _messageStore.Add(_editContext.Field(nameof(Model.ErrorMessage)), "Sorry, something went wrong");
-                _editContext.NotifyValidationStateChanged();
-                return;
-            }
+        }
+
+        if (contactRecordId is null)
+        {
+            logger.LogError("Couldn't create a contact record.");
+            _messageStore.Add(errorFieldIdentifier, "Sorry, something went wrong");
+            _editContext.NotifyValidationStateChanged();
+            return;
         }
 
         // Get authentication state
@@ -249,7 +257,7 @@ public partial class Index(
         if (!createSubscribeRecord.IsSuccess)
         {
             logger.LogWarning("Created subscription record not returned.");
-            _messageStore.Add(_editContext.Field(nameof(Model.ErrorMessage)), "Sorry, something went wrong");
+            _messageStore.Add(errorFieldIdentifier, "Sorry, something went wrong");
             _editContext.NotifyValidationStateChanged();
             return;
         }
@@ -258,7 +266,7 @@ public partial class Index(
         if (returnedSubscription.VerificationExpiryUtc is not DateTimeOffset expiry)
         {
             logger.LogWarning("Subscription record verification expiry is not valid.");
-            _messageStore.Add(_editContext.Field(nameof(Model.ErrorMessage)), "Sorry, something went wrong");
+            _messageStore.Add(errorFieldIdentifier, "Sorry, something went wrong");
             _editContext.NotifyValidationStateChanged();
             return;
         }

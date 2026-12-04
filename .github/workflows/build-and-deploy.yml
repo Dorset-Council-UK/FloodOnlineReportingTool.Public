@@ -27,7 +27,7 @@ jobs:
 
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '10.0.x'
+          dotnet-version: '11.0.x'
 
       - uses: oven-sh/setup-bun@v2
   
@@ -46,7 +46,7 @@ jobs:
       - run: dotnet build --configuration Release --no-restore
 
       - name: Run solution tests
-        run: dotnet test --no-build --configuration Release --verbosity normal
+        run: dotnet test --solution FloodOnlineReportingTool.Public.slnx --no-build --configuration Release --verbosity normal
 
       - name: dotnet publish
         run: >
