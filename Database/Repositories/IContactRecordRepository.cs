@@ -52,7 +52,7 @@ public interface IContactRecordRepository
     /// Delete the contact record by ID
     /// </summary>
     /// <remarks>This system is fully responsible for all contact communication. No notifications are sent out at this point.</remarks>
-    /// <returns>true if the contact record and subscribe record was deleted, or a failure describing why it could not be delete.</returns>
+    /// <returns>true if the contact record and subscribe record were deleted, or a failure describing why they could not be deleted.</returns>
     Task<ContactRecordDeleteResult> DeleteById(Guid contactRecordId, ContactRecordType contactType, CancellationToken ct);
 
     /// <summary>
