@@ -398,8 +398,14 @@ public partial class Test(
         };
         if (createContactRecordOutcome.error is not null)
         {
-            logger.LogError("Failed to create a test contact record for investigation.: {ErrorMessage}", createContactRecordOutcome.error);
+            logger.LogError("Failed to create a test contact record for investigation: {ErrorMessage}", createContactRecordOutcome.error);
             throw new InvalidOperationException(createContactRecordOutcome.error);
+        }
+
+        if (createContactRecordOutcome.id is null)
+        {
+            logger.LogError("Couldn't create a contact record.");
+            throw new InvalidOperationException("Couldn't create a contact record.");
         }
         Guid contactRecordId = createContactRecordOutcome.id.Value;
 
