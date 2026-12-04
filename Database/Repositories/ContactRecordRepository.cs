@@ -220,7 +220,7 @@ public class ContactRecordRepository(
         await context.SaveChangesAsync(ct);
 
         logger.LogInformation("Contact record ID: {ContactRecordId} of type: {ContactType} deleted successfully", contactRecordId, contactType);
-        return true;
+        return new ContactRecordDeleted();
     }
 
     public async Task<IList<ContactRecordType>> GetUnusedRecordTypes(Guid floodReportSourceId, CancellationToken ct)

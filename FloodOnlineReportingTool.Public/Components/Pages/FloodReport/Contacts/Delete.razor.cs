@@ -119,7 +119,7 @@ public partial class Delete(
             var result = await contactRepository.DeleteById(contactRecordId, contactRecordType, _cts.Token);
             string? errorMessage = result switch
             {
-                bool => null,
+                ContactRecordDeleted => null,
                 ContactRecordNotFound => "Contact record not found",
                 SubscribeRecordNotFound => "Subscription not found",
             };
