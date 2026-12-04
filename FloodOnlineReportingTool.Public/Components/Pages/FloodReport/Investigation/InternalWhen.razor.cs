@@ -94,12 +94,11 @@ public partial class InternalWhen(
     {
         Model.TimeText = ConvertSpecialTimeText(Model.TimeText);
 
-        if (!_editContext.Validate())
+        var isValid = await _editContext.ValidateAsync(_cts.Token);
+        if (isValid)
         {
-            return;
+            await OnValidSubmit();
         }
-
-        await OnValidSubmit();
     }
 
     // Helper to convert special values

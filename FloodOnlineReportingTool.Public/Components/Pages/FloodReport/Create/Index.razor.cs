@@ -69,7 +69,8 @@ public partial class Index(
 
     private async Task OnSubmit()
     {
-        if (editContext.Validate())
+        var isValid = await editContext.ValidateAsync(_cts.Token);
+        if (isValid)
         {
             await OnValidSubmit();
         }
