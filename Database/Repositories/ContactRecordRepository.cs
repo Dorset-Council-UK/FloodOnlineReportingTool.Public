@@ -2,7 +2,7 @@
 using FloodOnlineReportingTool.Database.DbContexts;
 using FloodOnlineReportingTool.Database.Models.Contact;
 using FloodOnlineReportingTool.Database.Models.Flood;
-using FloodOnlineReportingTool.Database.Models.ResultModels;
+using FloodOnlineReportingTool.Database.Models.Results;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -61,12 +61,12 @@ public class ContactRecordRepository(
         return contactRecords ?? [];
     }
 
-    public async Task<Result<ContactRecord>> Create(string? userId, CancellationToken cancellationToken)
+    public async Task<ContactRecordCreateResult> Create(string? userId, CancellationToken cancellationToken)
     {
         return await Create(userId, floodReportSourceId: null, cancellationToken);
     }
 
-    public async Task<Result<ContactRecord>> Create(string? userId, Guid? floodReportSourceId, CancellationToken cancellationToken)
+    public async Task<ContactRecordCreateResult> Create(string? userId, Guid? floodReportSourceId, CancellationToken cancellationToken)
     {
         if (userId is null)
         {
@@ -96,7 +96,7 @@ public class ContactRecordRepository(
         if (contactRecordExistsForUser)
         {
             logger.LogInformation("Contact record already exists for user, cannot create another for user");
-            return Result<ContactRecord>.Failure(["Cannot create contact record for user, a record already exists"]);
+            return new ContactRecordAlreadyExists();
         }
 
         if (floodReportSourceId.HasValue)
@@ -104,7 +104,7 @@ public class ContactRecordRepository(
             if (floodReportSourceId.Value == Guid.Empty)
             {
                 logger.LogInformation("Empty flood report source ID provided for contact record");
-                return Result<ContactRecord>.Failure(["Cannot create contact record with empty flood report ID"]);
+                return new FloodReportSourceInvalidId();
             }
 
             FloodReportSource? floodReportSource = await context.FloodReportSources
@@ -114,7 +114,7 @@ public class ContactRecordRepository(
             if (floodReportSource is null)
             {
                 logger.LogInformation("Flood report source {FloodReportSourceId} not found for contact record", floodReportSourceId);
-                return Result<ContactRecord>.Failure(["Cannot create contact record, no flood report found"]);
+                return new FloodReportSourceNotFound();
             }
 
             logger.LogInformation("New contact record for flood report source ID: {FloodReportSourceId}", floodReportSourceId);
@@ -124,10 +124,10 @@ public class ContactRecordRepository(
         context.ContactRecords.Add(contactRecord);
         await context.SaveChangesAsync(cancellationToken);
 
-        return Result<ContactRecord>.Success(contactRecord);
+        return contactRecord;
     }
 
-    public async Task<Result<ContactRecord>> LinkContactByReport(Guid floodReportSourceId, Guid contactRecordId, CancellationToken ct)
+    public async Task<LinkContactRecordResult> LinkContactByReport(Guid floodReportSourceId, Guid contactRecordId, CancellationToken ct)
     {
         logger.LogInformation("Linking contact record ID: {ContactRecordId} and flood report source ID: {FloodReportSourceId}", contactRecordId, floodReportSourceId);
 
@@ -137,24 +137,24 @@ public class ContactRecordRepository(
         if (contactRecord is null)
         {
             logger.LogInformation("Contact record not found for linking, ID: {ContactRecordId}", contactRecordId);
-            return Result<ContactRecord>.Failure(["Could not link contact record to flood report, the contact record was not found"]);
+            return new ContactRecordNotFound();
         }
 
         var floodReportSource = await context.FloodReportSources.FindAsync([floodReportSourceId], ct);
         if (floodReportSource is null)
         {
             logger.LogInformation("Flood report source not found for linking, ID: {FloodReportSourceId}", floodReportSourceId);
-            return Result<ContactRecord>.Failure(["Could not link contact record to flood report, the flood report was not found"]);
+            return new FloodReportSourceNotFound();
         }
 
         contactRecord.FloodReportSources.Add(floodReportSource);
 
         await context.SaveChangesAsync(ct);
 
-        return Result<ContactRecord>.Success(contactRecord);
+        return contactRecord;
     }
 
-    public async Task<Result<ContactRecord>> UpdateForUser(string userId, Guid contactRecordId, CancellationToken ct)
+    public async Task<ContactRecordUpdateResult> UpdateForUser(string userId, Guid contactRecordId, CancellationToken ct)
     {
         logger.LogInformation("Updating contact record ID: {ContactRecordId} for user", contactRecordId);
 
@@ -164,7 +164,7 @@ public class ContactRecordRepository(
 
         if (contactRecord == null)
         {
-            return Result<ContactRecord>.Failure([ $"No contact record found for record type" ]);
+            return new ContactRecordNotFound();
         }
 
         contactRecord = contactRecord with
@@ -176,10 +176,10 @@ public class ContactRecordRepository(
         context.Update(contactRecord);
         await context.SaveChangesAsync(ct);
 
-        return Result<ContactRecord>.Success(contactRecord);
+        return contactRecord;
     }
 
-    public async Task<DeleteResult<ContactRecord>> DeleteById(Guid contactRecordId, ContactRecordType contactType, CancellationToken ct)
+    public async Task<ContactRecordDeleteResult> DeleteById(Guid contactRecordId, ContactRecordType contactType, CancellationToken ct)
     {
         logger.LogInformation("Deleting contact record ID: {ContactRecordId} of type: {ContactType}", contactRecordId, contactType);
 
@@ -190,13 +190,15 @@ public class ContactRecordRepository(
         
         if (contactRecord == null)
         {
-            return DeleteResult<ContactRecord>.Failure([ $"No contact record found for record type {contactType}" ]);
+            logger.LogInformation("No contact record found for contact ID {ContactRecordId}", contactRecordId);
+            return new ContactRecordNotFound();
         }
         var subscribeRecordToRemove = contactRecord.SubscribeRecords
                 .FirstOrDefault(sr => sr.ContactType == contactType);
         if (subscribeRecordToRemove == null)
         {
-            return DeleteResult<ContactRecord>.Failure([$"No contact record found for record type {contactType}"]);
+            logger.LogInformation("No subscribe record found for record type {ContactRecordType}", contactType);
+            return new SubscribeRecordNotFound();
         }
 
         // Remove the contact record from the flood report source
@@ -217,7 +219,8 @@ public class ContactRecordRepository(
         // Remove the contact record and add the message to the database
         await context.SaveChangesAsync(ct);
 
-        return DeleteResult<ContactRecord>.Success();
+        logger.LogInformation("Contact record ID: {ContactRecordId} of type: {ContactType} deleted successfully", contactRecordId, contactType);
+        return true;
     }
 
     public async Task<IList<ContactRecordType>> GetUnusedRecordTypes(Guid floodReportSourceId, CancellationToken ct)
