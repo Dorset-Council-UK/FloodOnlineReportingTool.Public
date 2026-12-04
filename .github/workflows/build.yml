@@ -36,4 +36,4 @@ jobs:
 
       - run: dotnet build --configuration Release --no-restore
   
-      - run: dotnet test --solution FloodOnlineReportingTool.Public.sln --no-build --configuration Release --verbosity normal
+      - run: dotnet test --solution FloodOnlineReportingTool.Public.slnx --no-build --configuration Release --verbosity normal

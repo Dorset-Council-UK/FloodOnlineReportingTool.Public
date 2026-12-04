@@ -46,7 +46,7 @@ jobs:
       - run: dotnet build --configuration Release --no-restore
 
       - name: Run solution tests
-        run: dotnet test --no-build --configuration Release --verbosity normal
+        run: dotnet test --solution FloodOnlineReportingTool.Public.slnx --no-build --configuration Release --verbosity normal
 
       - name: dotnet publish
         run: >
