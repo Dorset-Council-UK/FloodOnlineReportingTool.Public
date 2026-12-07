@@ -1,23 +1,29 @@
-using System.Globalization;
 using FloodOnlineReportingTool.Database.Models.Flood;
 using FloodOnlineReportingTool.Database.Models.Investigate;
 using FloodOnlineReportingTool.Database.Models.Status;
+using FloodOnlineReportingTool.Database.Repositories;
 using FloodOnlineReportingTool.Public.Models;
 using FloodOnlineReportingTool.Public.Models.FloodReport.Investigation;
 using FloodOnlineReportingTool.Public.Models.Order;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Server.ProtectedBrowserStorage;
+using System.Globalization;
+using System.Security.Claims;
 
 namespace FloodOnlineReportingTool.Public.Components.Pages.FloodReport.Investigation;
 
 [Authorize]
 public partial class PeakDepthsPage(
     ILogger<PeakDepthsPage> logger,
+    IEligibilityCheckRepository eligibilityCheckRepository,
     ProtectedSessionStorage protectedSessionStorage,
     NavigationManager navigationManager
 ) : IAsyncDisposable
 {
+    [CascadingParameter]
+    public Task<AuthenticationState>? AuthenticationState { get; set; }
     private readonly PeakDepthsViewModel _model = new();
     private readonly CancellationTokenSource _cts = new();
 
@@ -167,6 +173,25 @@ public partial class PeakDepthsPage(
 
         await protectedSessionStorage.SetAsync(SessionConstants.Investigation, updatedInvestigation);
         navigationManager.NavigateTo(NextPage.Url);
+    }
+
+    private async Task<PageInfo> GetPreviousPage()
+    {
+        bool isInternal = false;
+        if (AuthenticationState is not null)
+        {
+            var authState = await AuthenticationState;
+            var userId = authState.User.UserId;
+            if (userId is not null)
+            {
+                var eligibilityCheck = await eligibilityCheckRepository.ReportedByUser(userId, _cts.Token);
+                //isInternal = eligibilityCheck?.IsInternal == true;
+            }
+        }
+
+        return PreviousPage = isInternal
+            ? InvestigationPages.InternalWhen
+            : InvestigationPages.Vehicles;
     }
 
     public async ValueTask DisposeAsync()

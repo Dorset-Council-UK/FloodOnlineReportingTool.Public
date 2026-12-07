@@ -153,7 +153,7 @@ public partial class ServiceImpact(
         var investigation = await GetInvestigation();
         var updatedInvestigation = investigation with
         {
-            ServiceImpacts = GetSelectedServiceImpacts(),
+            ServiceImpacts = serviceImpacts
             // Think ok to remove?
             // IsPeakDepthKnownId = investigation.InvestigationPeakDepths.Any() ? investigation.InvestigationPeakDepths.First().IsPeakDepthKnownId : null,
         };
