@@ -1,3 +1,4 @@
+using FloodOnlineReportingTool.Database.Models.Status;
 using FloodOnlineReportingTool.Public.Models.FloodReport.Investigation;
 using GdsBlazorComponents;
 using Microsoft.AspNetCore.Authorization;
@@ -7,125 +8,93 @@ using Microsoft.AspNetCore.Components.Forms;
 namespace FloodOnlineReportingTool.Public.Components.Pages.FloodReport.Investigation;
 
 [Authorize]
-public partial class PeakDepthDetails
+public partial class PeakDepthDetails : IDisposable
 {
-    // Page order properties
     [Parameter]
-    public EventCallback<PeakDepthDetailsViewModel> OnAdd { get; set; }
-
-    [Parameter]
-    public EventCallback<PeakDepthDetailsViewModel> OnEdit { get; set; }
+    public PeakDepthDetailsViewModel? Item { get; set; }
 
     [Parameter]
     public bool Editing { get; set; }
 
     [Parameter]
-    public PeakDepthDetailsViewModel? Item { get; set; }
+    public EventCallback<PeakDepthDetailsViewModel> OnSave { get; set; }
 
-    private PeakDepthDetailsViewModel Model { get; set; } = default!;
+    [Parameter]
+    public EventCallback OnCancel { get; set; }
 
+    private PeakDepthDetailsViewModel _draft = new();
     private EditContext _editContext = default!;
-
-    protected override void OnInitialized()
-    {
-        if (Item is not null)
-        {
-            Model = new PeakDepthDetailsViewModel
-            {
-                DepthLocation = Item.DepthLocation,
-                IsPeakDepthKnownId = Item.IsPeakDepthKnownId,
-                PeakCentimetresText = Item.PeakCentimetresText
-            };
-        }
-        else
-        {
-            Model = new PeakDepthDetailsViewModel
-            {
-                IsPeakDepthKnownId = Database.Models.Status.RecordStatusIds.No
-            };
-        }
-
-        _editContext = new EditContext(Model);
-        _editContext.SetFieldCssClassProvider(new GdsFieldCssClassProvider());
-
-        _editContext.OnFieldChanged += (_, e) =>
-        {
-            Console.WriteLine(
-                $"FieldChanged: {e.FieldIdentifier.FieldName}");
-        };
-    }
-
-    private void RadioClicked()
-    {
-        Console.WriteLine("RADIO CLICK");
-        Console.WriteLine($"Radio Value Before: {Model.IsPeakDepthKnownId}");
-    }
-
-
-    protected override bool ShouldRender()
-    {
-        Console.WriteLine("ShouldRender");
-        return true;
-    }
-
-    protected override void OnAfterRender(bool firstRender)
-    {
-        Console.WriteLine("AfterRender");
-    }
+    private PeakDepthDetailsViewModel? _lastSourceItem;
+    private bool _lastEditingState;
+    private bool _initialized;
 
     protected override void OnParametersSet()
     {
-        Console.WriteLine("OnParametersSet");
-    }
-    //protected override void OnParametersSet()
-    //{
-    //    if (Item is not null)
-    //    {
-    //        Model = new PeakDepthDetailsViewModel
-    //        {
-    //            DepthLocation = Item.DepthLocation,
-    //            IsPeakDepthKnownId = Item.IsPeakDepthKnownId,
-    //            PeakCentimetresText = Item.PeakCentimetresText
-    //        };
-    //    }
-    //    else
-    //    {
-    //        Model = new PeakDepthDetailsViewModel
-    //        {
-    //            IsPeakDepthKnownId = Database.Models.Status.RecordStatusIds.No
-    //        };
-    //    }
-    //    _editContext = new EditContext(Model);
-    //    _editContext.SetFieldCssClassProvider(new GdsFieldCssClassProvider());
-    //}
-
-    private async Task OnValidSubmit()
-    {
-        await OnAdd.InvokeAsync(Model);
-
-        //if (Editing)
-        //{
-        //    await OnEdit.InvokeAsync(Model);
-        //} else
-        //{
-        //    await OnAdd.InvokeAsync(Model);
-        //}
-
-        Model = new PeakDepthDetailsViewModel();
-    }
-    
-
-    private async Task OnInvalidSubmit()
-    {
-        Console.WriteLine("INVALID");
-
-        Console.WriteLine($"DepthLocation: [{Model.DepthLocation}]");
-        Console.WriteLine($"PeakCentimetresText: [{Model.PeakCentimetresText}]");
-        Console.WriteLine($"IsPeakDepthKnownId: [{Model.IsPeakDepthKnownId}]");
-
-        foreach (var message in _editContext.GetValidationMessages())
+        if (!_initialized || !ReferenceEquals(Item, _lastSourceItem) || Editing != _lastEditingState)
         {
-            Console.WriteLine(message);
+            ResetDraftFromParameters();
+            _lastSourceItem = Item;
+            _lastEditingState = Editing;
+            _initialized = true;
         }
+    }
+
+    private void ResetDraftFromParameters()
+    {
+        _draft = Item is not null
+            ? new PeakDepthDetailsViewModel
+            {
+                DepthLocation = Item.DepthLocation,
+                PeakCentimetresText = Item.PeakCentimetresText,
+                IsPeakDepthKnownId = Item.IsPeakDepthKnownId
+            }
+            : new PeakDepthDetailsViewModel
+            {
+                IsPeakDepthKnownId = RecordStatusIds.No
+            };
+
+        DetachEditContext();
+        _editContext = new EditContext(_draft);
+        _editContext.SetFieldCssClassProvider(new GdsFieldCssClassProvider());
+        _editContext.OnFieldChanged += HandleFieldChanged;
+    }
+
+    private void HandleFieldChanged(object? sender, FieldChangedEventArgs e)
+    {
+        if (e.FieldIdentifier.FieldName == nameof(PeakDepthDetailsViewModel.IsPeakDepthKnownId)
+            && _draft.IsPeakDepthKnownId == RecordStatusIds.No)
+        {
+            _draft.PeakCentimetresText = null;
+        }
+    }
+
+    private async Task HandleValidSubmit()
+    {
+        var result = new PeakDepthDetailsViewModel
+        {
+            DepthLocation = _draft.DepthLocation?.Trim(),
+            PeakCentimetresText = _draft.IsPeakDepthKnownId == RecordStatusIds.Yes
+                ? _draft.PeakCentimetresText?.Trim()
+                : null,
+            IsPeakDepthKnownId = _draft.IsPeakDepthKnownId ?? RecordStatusIds.Yes
+        };
+
+        await OnSave.InvokeAsync(result);
+    }
+
+    private Task HandleCancel() => OnCancel.InvokeAsync();
+
+    private void DetachEditContext()
+    {
+        if (_editContext is not null)
+        {
+            _editContext.OnFieldChanged -= HandleFieldChanged;
+        }
+    }
+
+    public void Dispose()
+    {
+        DetachEditContext();
+        GC.SuppressFinalize(this);
     }
 }
