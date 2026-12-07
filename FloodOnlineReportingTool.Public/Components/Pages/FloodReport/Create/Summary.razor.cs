@@ -5,6 +5,7 @@ using FloodOnlineReportingTool.Database.Repositories;
 using FloodOnlineReportingTool.Public.Models;
 using FloodOnlineReportingTool.Public.Models.FloodReport.Create;
 using FloodOnlineReportingTool.Public.Models.Order;
+using FloodOnlineReportingTool.Public.Services;
 using FluentValidation;
 using FluentValidation.Results;
 using GdsBlazorComponents;
@@ -20,6 +21,7 @@ public partial class Summary(
     IFloodReportSourceRepository floodReportSourceRepository,
     IValidator<EligibilityCheckDto> validator,
     ProtectedSessionStorage protectedSessionStorage,
+    SessionStateService scopedSessionStorage,
     NavigationManager navigationManager
 ) : IAsyncDisposable
 {
@@ -146,7 +148,7 @@ public partial class Summary(
     private async Task SaveFloodReport(EligibilityCheckDto dto)
     {
         // Create a new flood report source
-        var viewUri = new Uri($"{navigationManager.BaseUri}{FloodReportPages.Overview.Url}");
+        var viewUri = navigationManager.ToAbsoluteUri($"{FloodReportPages.Details.Url}/");
         var createFloodReportSource = await floodReportSourceRepository.Create(dto, viewUri, _cts.Token);
 
         if (!createFloodReportSource.IsSuccess)
@@ -157,6 +159,9 @@ public partial class Summary(
             }
             return;
         }
+
+        await scopedSessionStorage.SaveFloodReportSourceId(createFloodReportSource.Value.Id);
+        await scopedSessionStorage.SaveConfirmationAccessConsumed(false);
 
         // Clear the stored data
         await protectedSessionStorage.DeleteAsync(SessionConstants.EligibilityCheck);

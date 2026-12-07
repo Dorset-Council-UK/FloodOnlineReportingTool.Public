@@ -1,5 +1,7 @@
 ﻿using FloodOnlineReportingTool.Contracts.Shared;
+using FloodOnlineReportingTool.Database.Models.Contact;
 using FloodOnlineReportingTool.Database.Models.Contact.Subscribe;
+using FloodOnlineReportingTool.Database.Models.Results;
 using FloodOnlineReportingTool.Database.Repositories;
 using FloodOnlineReportingTool.Public.Models.FloodReport.Contact;
 using FloodOnlineReportingTool.Public.Models.Order;
@@ -82,7 +84,7 @@ public partial class Create(
 
             var authState = await AuthenticationState;
             var user = authState.User;
-            _userId = user.Oid;
+            _userId = user.UserId;
         }
     }
 
@@ -139,6 +141,7 @@ public partial class Create(
     private async Task CreateContact()
     {
         logger.LogDebug("Creating contact information");
+        var errorFieldIdentifier = _editContext.Field(nameof(_contactModel.ContactType));
         try
         {
             if (_contactModel == null)
@@ -161,24 +164,36 @@ public partial class Create(
             var contactRecords = await contactRepository.GetContactsByReport(_floodReportSourceId, _cts.Token);
             if (contactRecords.Count == 0)
             {
-                var createResult = await contactRepository.Create(_userId, _floodReportSourceId, _cts.Token);
-                if (!createResult.IsSuccess)
+                var result = await contactRepository.Create(_userId, _floodReportSourceId, _cts.Token);
+                (Guid? id, string? error) createOutcome = result switch
                 {
-                    foreach (var error in createResult.Errors)
-                    {
-                        logger.LogError("Error creating contact record: {ErrorMessage}", error);
-                    }
+                    ContactRecord contact => (contact.Id, null),
+                    ContactRecordAlreadyExists => (null, "Cannot create contact record for user, a record already exists."),
+                    FloodReportSourceNotFound => (null, "Cannot create contact record, no flood report found."),
+                    FloodReportSourceInvalidId => (null, "Cannot create contact record with empty flood report ID."),
+                };
+
+                if (createOutcome.error is not null)
+                {
+                    logger.LogWarning("{Failure}", createOutcome.error);
+                    _messageStore.Add(errorFieldIdentifier, createOutcome.error);
+                    _editContext.NotifyValidationStateChanged();
                     return;
                 }
-                contactRecordId = createResult.Value.Id;
+
+                contactRecordId = createOutcome.id;
             }
             else
             {
                 contactRecordId = contactRecords.FirstOrDefault()?.Id;
-                if (contactRecordId is null)
-                {
-                    return;
-                }
+            }
+
+            if (contactRecordId is null)
+            {
+                logger.LogError("Couldn't create a contact record.");
+                _messageStore.Add(errorFieldIdentifier, "Sorry, something went wrong");
+                _editContext.NotifyValidationStateChanged();
+                return;
             }
 
             // Get authentication state
@@ -195,7 +210,7 @@ public partial class Create(
                 {
                     logger.LogError("Error creating subscribe record: {ErrorMessage}", error);
                 }
-                _messageStore.Add(_editContext.Field(nameof(_contactModel.ContactType)), $"There was a problem creating the contact information. Please try again but if this issue happens again then please report a bug.");
+                _messageStore.Add(errorFieldIdentifier, $"There was a problem creating the contact information. Please try again but if this issue happens again then please report a bug.");
                 _editContext.NotifyValidationStateChanged();
                 return;
             }
@@ -248,7 +263,7 @@ public partial class Create(
         catch (Exception ex)
         {
             logger.LogError(ex, "There was a problem creating contact information");
-            _messageStore.Add(_editContext.Field(nameof(_contactModel.ContactType)), $"There was a problem creating the contact information. Please try again but if this issue happens again then please report a bug.");
+            _messageStore.Add(errorFieldIdentifier, $"There was a problem creating the contact information. Please try again but if this issue happens again then please report a bug.");
             _editContext.NotifyValidationStateChanged();
         }
     }
@@ -260,5 +275,4 @@ public partial class Create(
 
         return [.. allTypes];
     }
-
 }

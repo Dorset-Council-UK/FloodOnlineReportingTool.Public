@@ -273,7 +273,7 @@ public class FloodReportSourceRepository(
         FloodReportSourceCreated message = new(
             Buffer: 25,
             floodReportSource.Reference,
-            ViewUri: new Uri(viewUriBase, $"details/{Uri.EscapeDataString(floodReportSource.Reference)}"),
+            ViewUri: new Uri(viewUriBase, Uri.EscapeDataString(floodReportSource.Reference)),
             eligibilityCheck.ToEligibilityCheckRecord(
                 await commonRepository.GetResponsibleOrganisations(eligibilityCheck.Easting, eligibilityCheck.Northing, ct),
                 await commonRepository.GetFloodProblemsForCauses(eligibilityCheck, ct)
@@ -337,7 +337,7 @@ public class FloodReportSourceRepository(
         // Create a message
         FloodReportSourceUpdated message = new(
             floodReportSource.Reference,
-            ViewUri: new Uri(viewUriBase, $"details/{Uri.EscapeDataString(floodReportSource.Reference)}"),
+            ViewUri: new Uri(viewUriBase, Uri.EscapeDataString(floodReportSource.Reference)),
             status,
             EligibilityCheckRecord: null, // Temporary: this is going to be removed
             ActionStatusUpdates: [], // Temporary: this is going to be removed or changed
@@ -389,7 +389,7 @@ public class FloodReportSourceRepository(
         // Create a message
         FloodReportSourceUpdated message = new(
             floodReportSource.Reference,
-            ViewUri: new Uri(viewUriBase, $"details/{Uri.EscapeDataString(floodReportSource.Reference)}"),
+            ViewUri: new Uri(viewUriBase, Uri.EscapeDataString(floodReportSource.Reference)),
             status,
             EligibilityCheckRecord: null, // Temporary: this is going to be removed
             ActionStatusUpdates: [], // Temporary: this is going to be removed or changed
@@ -499,5 +499,15 @@ public class FloodReportSourceRepository(
             value >>= 5;
         }
         return new string(chars);
+    }
+
+    public async Task<bool> Exists(string userId, Guid floodReportSourceId, CancellationToken cancellationToken)
+    {
+        await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
+        return await context.ContactRecords
+            .AsNoTracking()
+            .Where(cr => cr.ContactUserId == userId)
+            .SelectMany(cr => cr.FloodReportSources)
+            .AnyAsync(frs => frs.Id == floodReportSourceId, cancellationToken);
     }
 }

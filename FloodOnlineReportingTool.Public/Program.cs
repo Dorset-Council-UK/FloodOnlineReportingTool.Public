@@ -1,5 +1,6 @@
 using FloodOnlineReportingTool.Database.Compliance;
 using FloodOnlineReportingTool.Database.Options;
+using FloodOnlineReportingTool.Public.Endpoints;
 using FloodOnlineReportingTool.Public.Models.Order;
 using FloodOnlineReportingTool.Public.Options;
 using FloodOnlineReportingTool.Public.Services;
@@ -48,8 +49,9 @@ builder.Services
 // Add the databases
 builder
     .AddFloodReportingDatabase()
-    .AddFloodReportingDatabaseServices()
-    .AddBoundariesDatabase();
+    .AddFloodReportingDatabaseServices();
+
+builder.Services.AddBoundaryApi(builder.Configuration);
 
 // Add project related health checks
 builder.AddFloodReportingHealthChecks();
@@ -73,7 +75,7 @@ if (app.Environment.IsDevelopment())
 }
 else
 {
-    app.UseExceptionHandler(GeneralPages.Error.Url, createScopeForErrors: true);
+    app.UseExceptionHandler($"/{GeneralPages.Error.Url}", createScopeForErrors: true);
     app.UseHsts();
 }
 
@@ -88,5 +90,10 @@ app.MapStaticAssets();
 app.MapRazorComponents<FloodOnlineReportingTool.Public.Components.App>()
    .AddInteractiveServerRenderMode();
 app.MapAuthenticationEndpoints();
+
+app.MapGet("api/media/{floodReportSourceId:guid}", MediaEndpoints.GetMedia)
+    .WithTags("Media")
+    .WithDisplayName("Get media by URL")
+    .RequireAuthorization();
 
 await app.RunAsync();

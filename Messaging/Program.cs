@@ -10,6 +10,8 @@ using ServiceDefaults;
 
 var builder = Host.CreateApplicationBuilder(args);
 
+builder.AddKeyVaults();
+
 builder.AddServiceDefaults();
 
 // Services
@@ -18,6 +20,9 @@ builder.Services
     .AddScoped<IFloodReportSourceRepository, FloodReportSourceRepository>()
     .AddScoped<IUserContext, UserContext>()
     .AddScoped<ISubscribeRecordRepository, SubscribeRecordRepository>();
+
+// Downstream APIs
+builder.Services.AddBoundaryApi(builder.Configuration);
 
 // Consumers
 builder.Services
@@ -36,15 +41,6 @@ if (string.IsNullOrWhiteSpace(databaseConnectionString))
 builder.Services.AddDbContextFactory<PublicDbContext>(options => options.UseNpgsql(databaseConnectionString, npgsqlOptions => npgsqlOptions.UseNetTopologySuite()));
 builder.EnrichNpgsqlDbContext<PublicDbContext>();
 
-// add boundaries database (referenced by ICommonRepository)
-if (string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString(ConnectionStringNames.Boundaries)))
-{
-    throw new InvalidOperationException($"Missing configuration setting: The boundaries database connection string '{ConnectionStringNames.Boundaries}' is missing.");
-}
-builder.AddNpgsqlDbContext<BoundariesDbContext>(ConnectionStringNames.Boundaries,
-    configureDbContextOptions: options => options.UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking));
-builder.EnrichNpgsqlDbContext<BoundariesDbContext>();
-
 // add service bus
 string? serviceBusConnectionString = builder.Configuration.GetConnectionString(ConnectionStringNames.ServiceBus);
 if (string.IsNullOrWhiteSpace(serviceBusConnectionString))
@@ -57,7 +53,9 @@ builder.Services.AddAzureClients(clientBuilder =>
         .AddServiceBusClient(serviceBusConnectionString)
         .ConfigureOptions(options =>
         {
-            options.TransportType = ServiceBusTransportType.AmqpWebSockets;
+            options.TransportType = serviceBusConnectionString.Contains("UseDevelopmentEmulator=true", StringComparison.OrdinalIgnoreCase)
+                ? ServiceBusTransportType.AmqpTcp
+                : ServiceBusTransportType.AmqpWebSockets;
         });
 });
 
