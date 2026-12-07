@@ -44,6 +44,7 @@ public class EligibilityCheckRepository(
             .SelectMany(cr => cr.FloodReportSources)
             .Where(frs => frs.EligibilityCheckId != null && frs.Reference == floodReportSourceReference)
             .Select(frs => frs.EligibilityCheck)
+            .Include(ec => ec!.FloodReportSource)
             .FirstOrDefaultAsync(ct);
     }
 

@@ -42,7 +42,9 @@ public partial class Confirmation(
         FloodReportPages.Home.ToGdsBreadcrumb(),
     ];
 
-    private static string RegisterLoginUrl => $"{AccountPages.SignIn.Url}?redirectUri={Uri.EscapeDataString(SubscriptionPages.Home.Url + "?Me=true&Owns=true")}";
+    internal static string SubscriptionUrl => $"{SubscriptionPages.Home.Url}?Me=true&Owns=true";
+    internal static string RegisterLoginUrl => $"{AccountPages.SignIn.Url}?redirectUri={Uri.EscapeDataString(SubscriptionUrl)}";
+    internal static string OtpLoginUrl => $"{AccountPages.SignInOtp.Url}?redirectUri={Uri.EscapeDataString(SubscriptionUrl)}";
 
     protected override async Task OnInitializedAsync()
     {
@@ -107,6 +109,21 @@ public partial class Confirmation(
         if (firstRender)
         {
             // read from protected session storage
+
+            if (_isAuthenticated && _isContactOwner)
+            {
+                if (_floodReportSourceId == Guid.Empty)
+                {
+                    logger.LogError("The contact owner's flood report source ID was not found for the confirmation page");
+                    throw new InvalidOperationException("The flood report source could not be loaded.");
+                }
+
+                await scopedSessionStorage.SaveFloodReportSourceId(_floodReportSourceId);
+                await scopedSessionStorage.SaveConfirmationAccessConsumed(consumed: true);
+                await scopedSessionStorage.SaveConfirmationLoginPending(pending: false);
+                navigationManager.NavigateTo(SubscriptionUrl);
+                return;
+            }
 
             if (_isAuthenticated && _isReader)
             {

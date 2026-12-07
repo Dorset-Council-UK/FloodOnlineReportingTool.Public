@@ -31,6 +31,8 @@ internal static class AuthenticationExtensions
             .AddDownstreamApi(DownstreamAPIOptions.ReportStatusApi, reportStatusApiSection)
             .AddInMemoryTokenCaches();
 
+        ConfigureOtpAuthentication(builder);
+
         builder.Services.Configure<CookieAuthenticationOptions>(CookieAuthenticationDefaults.AuthenticationScheme, options =>
         {
             options.AccessDeniedPath = $"/{GeneralPages.AccessDenied.Url}";
@@ -75,6 +77,24 @@ internal static class AuthenticationExtensions
         return builder;
     }
 
+    private static void ConfigureOtpAuthentication<TBuilder>(TBuilder builder) where TBuilder : IHostApplicationBuilder
+    {
+        builder.Services
+            .AddAuthentication()
+            .AddMicrosoftIdentityWebApp(
+                builder.Configuration.GetRequiredSection(OtpAuthentication.ConfigurationSection),
+                openIdConnectScheme: OtpAuthentication.Scheme,
+                cookieScheme: null);
+
+        builder.Services.Configure<OpenIdConnectOptions>(OtpAuthentication.Scheme, options =>
+        {
+            options.SignInScheme = CookieAuthenticationDefaults.AuthenticationScheme;
+            options.CallbackPath = OtpAuthentication.CallbackPath;
+            options.SignedOutCallbackPath = OtpAuthentication.SignedOutCallbackPath;
+            options.RemoteSignOutPath = OtpAuthentication.RemoteSignOutPath;
+        });
+    }
+
     /// <summary>
     /// Configure a resilient OpenID Connect authentication handler.
     /// </summary>
@@ -87,12 +107,15 @@ internal static class AuthenticationExtensions
             .AddHttpClient(clientName)
             .AddStandardResilienceHandler();
 
-        services
-            .AddOptions<OpenIdConnectOptions>(OpenIdConnectDefaults.AuthenticationScheme)
-            .Configure<IHttpClientFactory>((options, httpClientFactory) =>
-            {
-                options.Backchannel = httpClientFactory.CreateClient(clientName);
-            });
+        foreach (var scheme in new[] { OpenIdConnectDefaults.AuthenticationScheme, OtpAuthentication.Scheme })
+        {
+            services
+                .AddOptions<OpenIdConnectOptions>(scheme)
+                .Configure<IHttpClientFactory>((options, httpClientFactory) =>
+                {
+                    options.Backchannel = httpClientFactory.CreateClient(clientName);
+                });
+        }
     }
 
     internal static WebApplication MapAuthenticationEndpoints(this WebApplication app)
@@ -103,11 +126,22 @@ internal static class AuthenticationExtensions
             .WithSummary("Signs the user into the application")
             .AllowAnonymous();
 
+        app.MapGet("account/otp-challenge", AccountEndpoints.SignInOtp)
+            .WithTags("Account")
+            .WithDisplayName("OTP sign in")
+            .WithSummary("Starts sign-in using the OTP identity application.")
+            .AllowAnonymous();
+
         app.MapGet("account/signout", AccountEndpoints.SignOut)
             .WithTags("Account")
             .WithDisplayName("Sign out")
             .WithSummary("Signs the user out of the application.")
             .AllowAnonymous();
+
+        app.MapGet("test/signout-confirmation", AccountEndpoints.SignOutForConfirmationTest)
+            .WithTags("Account")
+            .WithDisplayName("Sign out for anonymous confirmation test")
+            .RequireAuthorization(PolicyNames.Admin);
 
         app.MapGet("MicrosoftIdentity/Account/Challenge", AccountEndpoints.IdentityChallenge)
             .WithTags("Account")
