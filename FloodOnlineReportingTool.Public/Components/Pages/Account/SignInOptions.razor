@@ -1,0 +1,33 @@
+@page "/account/signin-options"
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.WebUtilities
+@attribute [AllowAnonymous]
+@attribute [ExcludeFromInteractiveRouting]
+
+<PageTitle>Choose how to sign in</PageTitle>
+
+<GdsHeading Level="1">Choose how to sign in</GdsHeading>
+
+<p>Choose how you want to sign in to manage your flood reports.</p>
+
+<ul class="govuk-list">
+    <li>
+        <a class="govuk-link" href="@SignInUrl(AccountPages.SignIn.Url)">Sign in with an account</a>
+        <p>Use a full account to manage your flood reports.</p>
+    </li>
+    <li>
+        <a class="govuk-link" href="@SignInUrl(AccountPages.SignInOtp.Url)">Sign in with a one-time passcode</a>
+        <p>Use a one-time passcode for basic edits to your flood report.</p>
+    </li>
+</ul>
+
+@code {
+    [SupplyParameterFromQuery(Name = "redirectUri")]
+    public string? RedirectUri { get; set; }
+
+    private string SignInUrl(string path) => BuildSignInUrl(path, RedirectUri);
+
+    internal static string BuildSignInUrl(string path, string? redirectUri) => string.IsNullOrWhiteSpace(redirectUri)
+        ? path
+        : QueryHelpers.AddQueryString(path, "redirectUri", redirectUri);
+}

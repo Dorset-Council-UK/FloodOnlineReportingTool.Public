@@ -64,7 +64,7 @@ public interface ISubscribeRecordRepository
     /// Updates a subscription record
     /// </summary>
     /// <returns>A result pattern with the updated subscribe record, or a list of errors.</returns>
-    Task<Result<SubscribeRecord>> Update(Guid subscribeRecordId, SubscribeRecordDto subscribeRecordDto, CancellationToken cancellationToken);
+    Task<Result<SubscribeRecord>> Update(Guid subscribeRecordId, SubscribeRecordDto subscribeRecordDto, string? verifiedOwnerEmail, CancellationToken cancellationToken);
 
     /// <summary>
     /// This updates the verification code and expiry on a subscription record

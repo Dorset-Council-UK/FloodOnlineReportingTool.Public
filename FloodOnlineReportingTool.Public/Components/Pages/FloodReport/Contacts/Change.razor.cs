@@ -1,6 +1,7 @@
 ﻿using FloodOnlineReportingTool.Contracts.Shared;
 using FloodOnlineReportingTool.Database.Models.Contact.Subscribe;
 using FloodOnlineReportingTool.Database.Repositories;
+using FloodOnlineReportingTool.Public.Authentication;
 using FloodOnlineReportingTool.Public.Models.FloodReport.Contact;
 using FloodOnlineReportingTool.Public.Models.Order;
 using FloodOnlineReportingTool.Public.Services;
@@ -118,6 +119,13 @@ public partial class Change(
                 return;
             }
 
+            if (!await CanEditSubscriptionAsync())
+            {
+                logger.LogWarning("User is not permitted to edit this subscription.");
+                navigationManager.NavigateTo(GeneralPages.AccessDenied.Url);
+                return;
+            }
+
             // Load the subscription record for the contact
             _subscribeModel = await subscribeRecordRepository.Get(subscriptionId: ContactId.Value, _cts.Token);
             if (_subscribeModel is not null)
@@ -131,6 +139,10 @@ public partial class Change(
                 _contactModel.IsRecordOwner = _subscribeModel.IsRecordOwner;
                 _contactModel.PhoneNumber = _subscribeModel.PhoneNumber;
                 _contactModel.ContactUserId = _userID;
+                if (_subscribeModel.IsRecordOwner && AuthenticationState is not null)
+                {
+                    _contactModel.EmailAddress = (await AuthenticationState).User.Email;
+                }
             }
 
             // Load available contact types for the dropdown
@@ -150,6 +162,22 @@ public partial class Change(
     }
 
     // Private Methods
+
+    private async Task<bool> CanEditSubscriptionAsync()
+    {
+        var user = AuthenticationState is null ? null : (await AuthenticationState).User;
+        if (user?.Identity?.IsAuthenticated != true || ContactId is null)
+        {
+            return false;
+        }
+
+        var contacts = await contactRepository.GetContactsByReport(_floodReportSourceId, _cts.Token);
+        return contacts.Any(contact => !string.IsNullOrWhiteSpace(user.UserId) &&
+            string.Equals(contact.ContactUserId, user.UserId, StringComparison.Ordinal) &&
+            contact.SubscribeRecords.Any(subscription => subscription.IsRecordOwner) &&
+            contact.SubscribeRecords.Any(subscription => subscription.Id == ContactId &&
+                (!SubscriptionAccess.IsLightAccount(user) || SubscriptionAccess.IsOwnContact(user, contact, subscription))));
+    }
 
     /// <summary>
     /// Loads the available contact types that can be selected for this contact.
@@ -186,10 +214,28 @@ public partial class Change(
     {
         _messageStore.Clear();
 
+        if (!await CanEditSubscriptionAsync())
+        {
+            logger.LogWarning("User attempted to update a subscription without permission.");
+            navigationManager.NavigateTo(GeneralPages.AccessDenied.Url);
+            return;
+        }
+
         if (_contactModel is null)
         {
             logger.LogWarning("Contact model is null, cannot submit form");
             return;
+        }
+
+        if (_subscribeModel?.IsRecordOwner == true)
+        {
+            var user = (await AuthenticationState!).User;
+            if (string.IsNullOrWhiteSpace(user.Email) || !string.Equals(user.Email, _contactModel.EmailAddress, StringComparison.OrdinalIgnoreCase))
+            {
+                _messageStore.Add(_editContext.Field(nameof(_contactModel.EmailAddress)), "Use the email address from your sign-in account.");
+                _editContext.NotifyValidationStateChanged();
+                return;
+            }
         }
 
         // Manual FluentValidation - only runs on submit to avoid premature validation errors
@@ -231,8 +277,10 @@ public partial class Change(
                 EmailAddress = _contactModel.EmailAddress!,
                 ContactName = _contactModel.ContactName!,
                 ContactType = _contactModel.ContactType!.Value,
+                IsRecordOwner = _subscribeModel!.IsRecordOwner,
             };
-            var updateResult = await subscribeRecordRepository.Update(subscribeRecordId: ContactId!.Value, subscribeRecordDto, _cts.Token);
+            var verifiedOwnerEmail = _subscribeModel.IsRecordOwner ? (await AuthenticationState!).User.Email : null;
+            var updateResult = await subscribeRecordRepository.Update(subscribeRecordId: ContactId!.Value, subscribeRecordDto, verifiedOwnerEmail, _cts.Token);
             if (!updateResult.IsSuccess)
             {
                 foreach (var error in updateResult.Errors)

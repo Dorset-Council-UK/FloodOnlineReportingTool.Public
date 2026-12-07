@@ -119,6 +119,30 @@ public class FloodReportSourceRepository(
         return Result<FloodReportSource>.Success(floodReportSource);
     }
 
+    public async Task<Result<FloodReportSource>> EnableOwnContactSubscriptionForReport(Guid floodReportSourceId, string userId, CancellationToken ct)
+    {
+        await using var context = await contextFactory.CreateDbContextAsync(ct);
+        var report = await context.FloodReportSources
+            .Include(frs => frs.ContactRecords)
+                .ThenInclude(contact => contact.SubscribeRecords)
+            .Include(frs => frs.EligibilityCheck)
+            .FirstOrDefaultAsync(frs => frs.Id == floodReportSourceId, ct);
+
+        var owner = report?.ContactRecords
+            .Where(contact => contact.ContactUserId == userId)
+            .SelectMany(contact => contact.SubscribeRecords)
+            .FirstOrDefault(subscription => subscription.IsRecordOwner);
+        if (owner is null)
+        {
+            logger.LogWarning("Owner subscription not found for flood report source {FloodReportSourceId}", floodReportSourceId);
+            return Result<FloodReportSource>.Failure(["Your subscription could not be found."]);
+        }
+
+        owner.IsSubscribed = true;
+        await context.SaveChangesAsync(ct);
+        return Result<FloodReportSource>.Success(report!);
+    }
+
     private async Task<string> CreateReference(CancellationToken ct)
     {
         var reference = GenerateReferenceId();

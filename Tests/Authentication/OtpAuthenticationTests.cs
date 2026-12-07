@@ -55,6 +55,51 @@ public class OtpAuthenticationTests
         Assert.Equal(OtpAuthentication.RemoteSignOutPath, otp.RemoteSignOutPath.Value);
     }
 
+    [Theory]
+    [InlineData(OtpAuthentication.Scheme, true)]
+    [InlineData(null, false)]
+    public async Task CookieValidation_ExposesAccountTypeFromProtectedTicket(string? signInScheme, bool isLightAccount)
+    {
+        var builder = WebApplication.CreateBuilder();
+        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>(StringComparer.Ordinal)
+        {
+            ["AzureAd:Instance"] = "https://example.ciamlogin.com/",
+            ["AzureAd:TenantId"] = "example.onmicrosoft.com",
+            ["AzureAd:ClientId"] = "primary-client",
+            ["AzureOTP:Instance"] = "https://example.ciamlogin.com/",
+            ["AzureOTP:TenantId"] = "example.onmicrosoft.com",
+            ["AzureOTP:ClientId"] = "otp-client",
+            ["DownstreamApis:ReportStatusApi:BaseUrl"] = "https://example.com/",
+        });
+        builder.AddAuthentication();
+        var existingEventCalled = false;
+        builder.Services.Configure<CookieAuthenticationOptions>(CookieAuthenticationDefaults.AuthenticationScheme, options =>
+            options.Events.OnValidatePrincipal = _ =>
+            {
+                existingEventCalled = true;
+                return Task.CompletedTask;
+            });
+        await using var app = builder.Build();
+        var options = app.Services.GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>().Get(CookieAuthenticationDefaults.AuthenticationScheme);
+        var properties = new AuthenticationProperties();
+        if (signInScheme is not null)
+        {
+            properties.Items[OtpAuthentication.SchemeProperty] = signInScheme;
+        }
+        var user = new ClaimsPrincipal(new ClaimsIdentity("test"));
+        var ticket = new AuthenticationTicket(user, properties, CookieAuthenticationDefaults.AuthenticationScheme);
+        await using var scope = app.Services.CreateAsyncScope();
+        var context = new DefaultHttpContext { RequestServices = scope.ServiceProvider };
+        context.Request.Headers.Cookie = $"{options.Cookie.Name}={options.TicketDataFormat.Protect(ticket)}";
+
+        var result = await context.AuthenticateAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+
+        Assert.True(result.Succeeded);
+        Assert.Null(options.EventsType);
+        Assert.True(existingEventCalled);
+        Assert.Equal(isLightAccount, SubscriptionAccess.IsLightAccount(result.Principal));
+    }
+
     [Fact]
     public async Task SignInOtp_RedirectsToTheOtpClientWithItsCallback()
     {

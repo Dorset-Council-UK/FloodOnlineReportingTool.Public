@@ -3,6 +3,7 @@ using FloodOnlineReportingTool.Database.Models.Contact;
 using FloodOnlineReportingTool.Database.Models.Contact.Subscribe;
 using FloodOnlineReportingTool.Database.Models.Results;
 using FloodOnlineReportingTool.Database.Repositories;
+using FloodOnlineReportingTool.Public.Authentication;
 using FloodOnlineReportingTool.Public.Models.FloodReport.Contact;
 using FloodOnlineReportingTool.Public.Models.Order;
 using FloodOnlineReportingTool.Public.Services;
@@ -91,13 +92,30 @@ public partial class Create(
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (firstRender)
-        {           
+        {
+            if (AuthenticationState is null || !SubscriptionAccess.CanManageAdditionalContacts((await AuthenticationState).User))
+            {
+                logger.LogWarning("Additional contacts require a full account.");
+                navigationManager.NavigateTo(GeneralPages.AccessDenied.Url);
+                return;
+            }
+
             _floodReportSourceId = await scopedSessionStorage.GetFloodReportSourceId();
             var reportOwnerSubscribeRecord = await subscribeRecordRepository.GetReportOwnerContactByReport(_floodReportSourceId, _cts.Token);
             if (reportOwnerSubscribeRecord is null)
             {
                 // This is not allowed, setup an owner
                 navigationManager.NavigateTo($"{SubscriptionPages.Home.Url}?Owns=true");
+                return;
+            }
+
+            var contacts = await contactRepository.GetContactsByReport(_floodReportSourceId, _cts.Token);
+            if (!contacts.Any(contact => !string.IsNullOrWhiteSpace(_userId) &&
+                string.Equals(contact.ContactUserId, _userId, StringComparison.Ordinal) &&
+                contact.SubscribeRecords.Any(subscription => subscription.IsRecordOwner)))
+            {
+                logger.LogWarning("User is not the owner of the requested report.");
+                navigationManager.NavigateTo(GeneralPages.AccessDenied.Url);
                 return;
             }
 
@@ -116,6 +134,21 @@ public partial class Create(
     private async Task OnSubmit()
     {
         _messageStore.Clear();
+
+        if (AuthenticationState is null || !SubscriptionAccess.CanManageAdditionalContacts((await AuthenticationState).User))
+        {
+            logger.LogWarning("An unauthorised user attempted to add an additional contact.");
+            navigationManager.NavigateTo(GeneralPages.AccessDenied.Url);
+            return;
+        }
+
+        var contacts = await contactRepository.GetContactsByReport(_floodReportSourceId, _cts.Token);
+        if (contacts.SelectMany(contact => contact.SubscribeRecords).Count(subscription => !subscription.IsRecordOwner) >= 2)
+        {
+            _messageStore.Add(_editContext.Field(nameof(_contactModel.ContactType)), "You can add up to two additional contacts.");
+            _editContext.NotifyValidationStateChanged();
+            return;
+        }
 
         // Manual FluentValidation - only runs on submit
         var validator = new ContactModelValidator();
@@ -160,41 +193,18 @@ public partial class Create(
                 IsRecordOwner = false,
             };
 
-            Guid? contactRecordId = null;
             var contactRecords = await contactRepository.GetContactsByReport(_floodReportSourceId, _cts.Token);
-            if (contactRecords.Count == 0)
+            var ownerContact = contactRecords.FirstOrDefault(contact =>
+                !string.IsNullOrWhiteSpace(_userId) &&
+                string.Equals(contact.ContactUserId, _userId, StringComparison.Ordinal) &&
+                contact.SubscribeRecords.Any(subscription => subscription.IsRecordOwner));
+            if (ownerContact is null)
             {
-                var result = await contactRepository.Create(_userId, _floodReportSourceId, _cts.Token);
-                (Guid? id, string? error) createOutcome = result switch
-                {
-                    ContactRecord contact => (contact.Id, null),
-                    ContactRecordAlreadyExists => (null, "Cannot create contact record for user, a record already exists."),
-                    FloodReportSourceNotFound => (null, "Cannot create contact record, no flood report found."),
-                    FloodReportSourceInvalidId => (null, "Cannot create contact record with empty flood report ID."),
-                };
-
-                if (createOutcome.error is not null)
-                {
-                    logger.LogWarning("{Failure}", createOutcome.error);
-                    _messageStore.Add(errorFieldIdentifier, createOutcome.error);
-                    _editContext.NotifyValidationStateChanged();
-                    return;
-                }
-
-                contactRecordId = createOutcome.id;
-            }
-            else
-            {
-                contactRecordId = contactRecords.FirstOrDefault()?.Id;
-            }
-
-            if (contactRecordId is null)
-            {
-                logger.LogError("Couldn't create a contact record.");
-                _messageStore.Add(errorFieldIdentifier, "Sorry, something went wrong");
-                _editContext.NotifyValidationStateChanged();
+                logger.LogWarning("Cannot add a contact to a report not owned by the current user.");
+                navigationManager.NavigateTo(GeneralPages.AccessDenied.Url);
                 return;
             }
+            var contactRecordId = ownerContact.Id;
 
             // Get authentication state
             var currentUserEmail = string.Empty;
@@ -203,7 +213,7 @@ public partial class Create(
                 var authState = await AuthenticationState;
                 currentUserEmail = authState.User.Email;
             }
-            var generatedSubscribeRecord = await subscribeRecordRepository.Create(contactRecordId.Value, subscribeRecordDto, currentUserEmail, userPresent: false, _cts.Token);
+            var generatedSubscribeRecord = await subscribeRecordRepository.Create(contactRecordId, subscribeRecordDto, currentUserEmail, userPresent: false, _cts.Token);
             if (!generatedSubscribeRecord.IsSuccess)
             {
                 foreach(var error in generatedSubscribeRecord.Errors)

@@ -3,6 +3,7 @@ using FloodOnlineReportingTool.Database.Models.Contact.Subscribe;
 using FloodOnlineReportingTool.Database.Models.ResultModels;
 using FloodOnlineReportingTool.Database.Services;
 using Microsoft.EntityFrameworkCore;
+using System.Data;
 using System.Security.Cryptography;
 
 namespace FloodOnlineReportingTool.Database.Repositories;
@@ -109,6 +110,15 @@ public class SubscribeRecordRepository(
         bool isEmailVerified = string.Equals(userEmail, subscribeRecordDto.EmailAddress, StringComparison.OrdinalIgnoreCase);
 
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
+        await using var transaction = subscribeRecordDto.IsRecordOwner
+            ? null
+            : await context.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+
+        if (!subscribeRecordDto.IsRecordOwner && await context.ContactSubscribeRecords
+            .CountAsync(record => record.ContactRecordId == contactRecordId && !record.IsRecordOwner, cancellationToken) >= 2)
+        {
+            return Result<SubscribeRecord>.Failure(["You can add up to two additional contacts."]);
+        }
 
         // Only allow 1 instance of each type of contact to be created
         var contactTypeAlreadyExists = await context.ContactSubscribeRecords
@@ -137,11 +147,15 @@ public class SubscribeRecordRepository(
 
         context.ContactSubscribeRecords.Add(newSubscription);
         await context.SaveChangesAsync(cancellationToken);
+        if (transaction is not null)
+        {
+            await transaction.CommitAsync(cancellationToken);
+        }
 
         return Result<SubscribeRecord>.Success(newSubscription);
     }
 
-    public async Task<Result<SubscribeRecord>> Update(Guid subscribeRecordId, SubscribeRecordDto subscribeRecordDto, CancellationToken cancellationToken)
+    public async Task<Result<SubscribeRecord>> Update(Guid subscribeRecordId, SubscribeRecordDto subscribeRecordDto, string? verifiedOwnerEmail, CancellationToken cancellationToken)
     {
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
 
@@ -163,9 +177,10 @@ public class SubscribeRecordRepository(
 
         // Determine if the email has changed; if it has, we need to reset the verified status
         bool emailChanged = !string.Equals(subscribeRecord.EmailAddress, subscribeRecordDto.EmailAddress, StringComparison.OrdinalIgnoreCase);
-        var isEmailVerified = !emailChanged && subscribeRecord.IsEmailVerified;
+        var isEmailVerified = (!emailChanged && subscribeRecord.IsEmailVerified) ||
+            (subscribeRecord.IsRecordOwner && !string.IsNullOrWhiteSpace(verifiedOwnerEmail) &&
+             string.Equals(verifiedOwnerEmail, subscribeRecordDto.EmailAddress, StringComparison.OrdinalIgnoreCase));
 
-        subscribeRecord.IsRecordOwner = subscribeRecordDto.IsRecordOwner;
         subscribeRecord.ContactType = subscribeRecordDto.ContactType;
         subscribeRecord.IsEmailVerified = isEmailVerified;
         subscribeRecord.EmailAddress = subscribeRecordDto.EmailAddress;

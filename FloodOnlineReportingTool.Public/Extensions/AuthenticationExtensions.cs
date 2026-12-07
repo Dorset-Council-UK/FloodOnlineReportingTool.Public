@@ -39,6 +39,30 @@ internal static class AuthenticationExtensions
             options.ReturnUrlParameter = "redirectUri";
         });
 
+        builder.Services.PostConfigure<CookieAuthenticationOptions>(CookieAuthenticationDefaults.AuthenticationScheme, options =>
+        {
+            var validatePrincipal = options.Events.OnValidatePrincipal;
+            options.Events.OnValidatePrincipal = async context =>
+            {
+                await validatePrincipal(context);
+                if (context.Principal?.Identity is not System.Security.Claims.ClaimsIdentity identity || !identity.IsAuthenticated)
+                {
+                    return;
+                }
+
+                foreach (var claim in identity.FindAll(SubscriptionAccess.AccountTypeClaim).Where(claim => claim.Issuer == SubscriptionAccess.ClaimIssuer).ToArray())
+                {
+                    identity.RemoveClaim(claim);
+                }
+
+                if (context.Properties.Items.TryGetValue(OtpAuthentication.SchemeProperty, out var scheme) &&
+                    string.Equals(scheme, OtpAuthentication.Scheme, StringComparison.Ordinal))
+                {
+                    identity.AddClaim(new System.Security.Claims.Claim(SubscriptionAccess.AccountTypeClaim, SubscriptionAccess.LightAccount, System.Security.Claims.ClaimValueTypes.String, SubscriptionAccess.ClaimIssuer));
+                }
+            };
+        });
+
         // Configure all HttpClients to be resilient. For example: Identity Web + DownstreamApi
         builder.Services
             .AddHttpClient(Options.DefaultName)

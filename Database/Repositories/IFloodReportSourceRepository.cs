@@ -37,6 +37,8 @@ public interface IFloodReportSourceRepository
     /// <returns>A result pattern with the updated flood report source contact records, or a list of errors.</returns>
     Task<Result<FloodReportSource>> EnableContactSubscriptionsForReport(Guid floodReportSourceId, CancellationToken ct);
 
+    Task<Result<FloodReportSource>> EnableOwnContactSubscriptionForReport(Guid floodReportSourceId, string userId, CancellationToken ct);
+
     /// <summary>
     /// Get all flood report sources, with simple overview information.
     /// </summary>

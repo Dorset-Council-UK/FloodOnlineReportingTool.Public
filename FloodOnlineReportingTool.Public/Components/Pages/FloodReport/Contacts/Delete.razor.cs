@@ -2,6 +2,7 @@
 using FloodOnlineReportingTool.Database.Models;
 using FloodOnlineReportingTool.Database.Models.Results;
 using FloodOnlineReportingTool.Database.Repositories;
+using FloodOnlineReportingTool.Public.Authentication;
 using FloodOnlineReportingTool.Public.Models.FloodReport.Contact;
 using FloodOnlineReportingTool.Public.Models.Order;
 using FloodOnlineReportingTool.Public.Services;
@@ -9,6 +10,7 @@ using GdsBlazorComponents;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Forms;
+using System.Security.Claims;
 
 namespace FloodOnlineReportingTool.Public.Components.Pages.FloodReport.Contacts;
 
@@ -63,6 +65,13 @@ public partial class Delete(
     {
         if (firstRender)
         {
+            if (AuthenticationState is null || !SubscriptionAccess.CanManageAdditionalContacts((await AuthenticationState).User))
+            {
+                logger.LogWarning("User is not permitted to delete a contact record.");
+                navigationManager.NavigateTo(GeneralPages.AccessDenied.Url);
+                return;
+            }
+
             if (ContactId is null)
             {
                 logger.LogWarning("ContactId parameter is null, cannot load contact data");
@@ -70,6 +79,13 @@ public partial class Delete(
                 return;
             }
             _contactId = ContactId ?? Guid.Empty;
+
+            if (!await CanDeleteContactAsync())
+            {
+                logger.LogWarning("User is not permitted to delete this contact record.");
+                navigationManager.NavigateTo(GeneralPages.AccessDenied.Url);
+                return;
+            }
 
             var floodReportSourceId = await scopedSessionStorage.GetFloodReportSourceId();
             var reportOwnerSubscribeRecord = await subscribeRecordRepository.GetReportOwnerContactByReport(floodReportSourceId, _cts.Token);
@@ -102,8 +118,23 @@ public partial class Delete(
     {
         logger.LogDebug("Deleting contact information");
 
-        if (_contactModel?.Id == null || _contactModel?.ContactType == null)
+        if (AuthenticationState is null || !SubscriptionAccess.CanManageAdditionalContacts((await AuthenticationState).User))
         {
+            logger.LogWarning("User attempted to delete a contact record without permission.");
+            navigationManager.NavigateTo(GeneralPages.AccessDenied.Url);
+            return;
+        }
+
+        if (!await CanDeleteContactAsync())
+        {
+            logger.LogWarning("User attempted to delete a contact record without report ownership.");
+            navigationManager.NavigateTo(GeneralPages.AccessDenied.Url);
+            return;
+        }
+
+        if (_contactModel?.Id == null || _contactModel?.ContactType == null || !_deletePermited)
+        {
+            logger.LogWarning("Contact record is not available for deletion.");
             return;
         }
 
@@ -145,6 +176,28 @@ public partial class Delete(
     }
 
     // Private Methods
+
+    private async Task<bool> CanDeleteContactAsync()
+    {
+        var user = AuthenticationState is null ? null : (await AuthenticationState).User;
+        if (!SubscriptionAccess.CanManageAdditionalContacts(user) || string.IsNullOrWhiteSpace(user.UserId))
+        {
+            return false;
+        }
+
+        var reportId = await scopedSessionStorage.GetFloodReportSourceId();
+        var contacts = await contactRepository.GetContactsByReport(reportId, _cts.Token);
+        var contact = contacts.FirstOrDefault(record => record.Id == _contactId &&
+            string.Equals(record.ContactUserId, user.UserId, StringComparison.Ordinal) &&
+            record.SubscribeRecords.Any(subscription => subscription.IsRecordOwner));
+        if (contact is null)
+        {
+            return false;
+        }
+
+        var storedContact = await contactRepository.Get(_contactId, _cts.Token);
+        return storedContact?.FloodReportSources.Count == 1 && storedContact.FloodReportSources.Any(report => report.Id == reportId);
+    }
 
     private async Task<ContactModel?> GetContact()
     {
