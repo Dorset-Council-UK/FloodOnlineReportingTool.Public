@@ -2,6 +2,7 @@
 using FloodOnlineReportingTool.Database.Models.Investigate;
 using FloodOnlineReportingTool.Database.Models.Status;
 using FloodOnlineReportingTool.Database.Repositories;
+using FloodOnlineReportingTool.Public.Models.FloodReport.Investigation;
 using FluentValidation;
 using FluentValidation.Results;
 using Microsoft.AspNetCore.Components;
@@ -68,9 +69,7 @@ public partial class InvestigationDtoSummary(
     // Peak depth
     [Parameter]
     public bool ShowPeakDepth { get; set; } = true;
-    private bool _isPeakDepthKnown;
-    private List<InvestigationPeakDepth> _peakDepths = new();
-    private string? _peakDepthNotKnownMessage;
+    private string? _peakDepths;
 
     // Service impacts
     [Parameter]
@@ -346,24 +345,15 @@ public partial class InvestigationDtoSummary(
 
     private void GetPeakDepth()
     {
-        // Reset all peak depth fields
-        _isPeakDepthKnown = false;
-        _peakDepthNotKnownMessage = null;
-        _peakDepths = [];
-
-        if (InvestigationDto.InvestigationPeakDepths.Count == 0)
+        if (InvestigationDto is not null && InvestigationDto.InvestigationPeakDepths is not null)
         {
-            _peakDepths = [.. InvestigationDto.InvestigationPeakDepths];
+            _peakDepths = InvestigationDto.InvestigationPeakDepths.Count.ToString();
         }
         else
         {
-            _peakDepths = [];
+            _peakDepths = "0";
         }
 
-        if (!ShowPeakDepth)
-        {
-            return;
-        }
     }
 
     private void GetServiceImpact()
