@@ -1,6 +1,6 @@
 ﻿using FloodOnlineReportingTool.Contracts.Shared;
 using FloodOnlineReportingTool.Database.Models.Contact;
-using FloodOnlineReportingTool.Database.Models.ResultModels;
+using FloodOnlineReportingTool.Database.Models.Results;
 
 namespace FloodOnlineReportingTool.Database.Repositories;
 
@@ -25,35 +25,35 @@ public interface IContactRecordRepository
     /// Create a contact record. User ID is optional
     /// </summary>
     /// <remarks>This system is fully responsible for all contact communication. No notifications are sent out at this point.</remarks>
-    /// <returns>A result pattern with the created contact record, or a list of errors.</returns>
-    Task<Result<ContactRecord>> Create(string? userId, CancellationToken cancellationToken);
+    /// <returns>The created contact record, or a failure describing why it could not be created.</returns>
+    Task<ContactRecordCreateResult> Create(string? userId, CancellationToken cancellationToken);
 
     /// <summary>
     /// Create a contact record. User ID and flood report source ID are optional
     /// </summary>
     /// <remarks>This system is fully responsible for all contact communication. No notifications are sent out at this point.</remarks>
-    /// <returns>A result pattern with the created contact record, or a list of errors.</returns>
-    Task<Result<ContactRecord>> Create(string? userId, Guid? floodReportSourceId, CancellationToken cancellationToken);
+    /// <returns>The created contact record, or a failure describing why it could not be created.</returns>
+    Task<ContactRecordCreateResult> Create(string? userId, Guid? floodReportSourceId, CancellationToken cancellationToken);
 
     /// <summary>
     /// Adds the provided flood report source to an existing contact record
     /// </summary>
-    /// <returns>A result pattern with the updated contact record, or a list of errors.</returns>
-    Task<Result<ContactRecord>> LinkContactByReport(Guid floodReportSourceId, Guid contactRecordId, CancellationToken ct);
+    /// <returns>The linked contact record, or a failure describing why it could not be linked.</returns>
+    Task<LinkContactRecordResult> LinkContactByReport(Guid floodReportSourceId, Guid contactRecordId, CancellationToken ct);
 
     /// <summary>
     /// Update the contact record, going via the flood report source
     /// </summary>
     /// <remarks>This system is fully responsible for all contact communication. No notifications are sent out at this point.</remarks>
-    /// <returns>A result pattern with the updated contact record, or a list of errors.</returns>
-    Task<Result<ContactRecord>> UpdateForUser(string userId, Guid contactRecordId, CancellationToken ct);
+    /// <returns>The updated contact record, or a failure describing why it could not be updated.</returns>
+    Task<ContactRecordUpdateResult> UpdateForUser(string userId, Guid contactRecordId, CancellationToken ct);
 
     /// <summary>
     /// Delete the contact record by ID
     /// </summary>
     /// <remarks>This system is fully responsible for all contact communication. No notifications are sent out at this point.</remarks>
-    /// <returns>A result pattern indicating success, or a list of errors.</returns>
-    Task<DeleteResult<ContactRecord>> DeleteById(Guid contactRecordId, ContactRecordType contactType, CancellationToken ct);
+    /// <returns>true if the contact record and subscribe record were deleted, or a failure describing why they could not be deleted.</returns>
+    Task<ContactRecordDeleteResult> DeleteById(Guid contactRecordId, ContactRecordType contactType, CancellationToken ct);
 
     /// <summary>
     /// Count the number of contact records

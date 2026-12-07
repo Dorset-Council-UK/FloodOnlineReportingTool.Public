@@ -1,5 +1,6 @@
 ﻿using FloodOnlineReportingTool.Contracts.Shared;
 using FloodOnlineReportingTool.Database.Models;
+using FloodOnlineReportingTool.Database.Models.Results;
 using FloodOnlineReportingTool.Database.Repositories;
 using FloodOnlineReportingTool.Public.Models.FloodReport.Contact;
 using FloodOnlineReportingTool.Public.Models.Order;
@@ -115,14 +116,16 @@ public partial class Delete(
             // TODO - enable this once notification is available
             //var sentNotification = await govNotifyEmailSender.SendContactDeletedNotification(_contactModel.EmailAddress!, _contactModel!.ContactName!, _floodReportReference, contactRecordType);
 
-            var deleteContactRecord = await contactRepository.DeleteById(contactRecordId, contactRecordType, _cts.Token);
-            if (!deleteContactRecord.IsSuccess)
+            var result = await contactRepository.DeleteById(contactRecordId, contactRecordType, _cts.Token);
+            string? errorMessage = result switch
             {
-                var field = _editContext.Field(nameof(_contactModel.ContactType));
-                foreach (var error in deleteContactRecord.Errors)
-                {
-                    _messageStore.Add(field, error);
-                }
+                ContactRecordDeleted => null,
+                ContactRecordNotFound => "Contact record not found",
+                SubscribeRecordNotFound => "Subscription not found",
+            };
+            if (errorMessage is not null)
+            {
+                _messageStore.Add(_editContext.Field(nameof(_contactModel.ContactType)), errorMessage);
                 _editContext.NotifyValidationStateChanged();
                 return;
             }

@@ -5,6 +5,7 @@ using FloodOnlineReportingTool.Database.Models.Eligibility;
 using FloodOnlineReportingTool.Database.Models.Flood;
 using FloodOnlineReportingTool.Database.Models.Investigate;
 using FloodOnlineReportingTool.Database.Models.Messaging;
+using FloodOnlineReportingTool.Database.Models.Results;
 using FloodOnlineReportingTool.Database.Repositories;
 using FloodOnlineReportingTool.Database.Services;
 using FloodOnlineReportingTool.Public.Authentication;
@@ -415,13 +416,26 @@ public partial class Test(
         await FloodReportSourcesCounts_Refresh();
 
         // contact record
-        var createContactResult = await contactRepository.Create(_userId, floodReportSourceId, _cts.Token);
-        if (!createContactResult.IsSuccess)
+        var result = await contactRepository.Create(_userId, floodReportSourceId, _cts.Token);
+        (Guid? id, string? error) createContactRecordOutcome = result switch
         {
-            logger.LogError("Failed to create a test contact record for investigation.");
-            throw new InvalidOperationException(string.Join(", ", createContactResult.Errors));
+            ContactRecord contact => (contact.Id, null),
+            ContactRecordAlreadyExists => (null, "Cannot create contact record for user, a record already exists."),
+            FloodReportSourceNotFound => (null, "Cannot create contact record, no flood report found."),
+            FloodReportSourceInvalidId => (null, "Cannot create contact record with empty flood report ID."),
+        };
+        if (createContactRecordOutcome.error is not null)
+        {
+            logger.LogError("Failed to create a test contact record for investigation: {ErrorMessage}", createContactRecordOutcome.error);
+            throw new InvalidOperationException(createContactRecordOutcome.error);
         }
-        Guid contactRecordId = createContactResult.Value.Id;
+
+        if (createContactRecordOutcome.id is null)
+        {
+            logger.LogError("Couldn't create a contact record.");
+            throw new InvalidOperationException("Couldn't create a contact record.");
+        }
+        Guid contactRecordId = createContactRecordOutcome.id.Value;
 
         // subscribe record
         var subscribeRecordDto = testService.TestData_SubscribeRecordDto with
