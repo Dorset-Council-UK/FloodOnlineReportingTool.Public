@@ -5,7 +5,7 @@ public interface IGovNotifyEmailSender
     // Report submitted notifications
     Task<string> SendReportSubmittedNotification(bool isRecordOwner, bool canEdit, string recordReference, string contactType, string contactDisplayName, string contactEmail, string locationDescription, double easting, double northing, DateTimeOffset reportDate);
     Task<string> SendReportSubmittedCopyNotification(string recordReference, string contactType, string contactDisplayName, string contactEmail, string locationDescription, double easting, double northing, DateTimeOffset reportDate);
-    Task<string> SendInvestigationSubmittedNotification(string recordReference, string contactDisplayName, string contactEmail, Guid recordGuid, DateTimeOffset reportDate);
+    Task<string> SendInvestigationRequestNotification(string recordReference, string contactDisplayName, string contactEmail, Guid recordGuid, DateTimeOffset reportDate);
 
     // Account notifications
     Task<string> SendEmailVerificationNotification(string contactEmail, string contactDisplayName, int? verificationCode, DateTimeOffset verificationExpiryUtc);
