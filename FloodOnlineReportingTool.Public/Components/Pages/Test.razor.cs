@@ -217,6 +217,14 @@ public partial class Test(
         }
     }
 
+    private async Task Notifcation_RequestMoreSendTest()
+    {
+        if (!string.IsNullOrWhiteSpace(_notificationTestEmailAddress))
+        {
+            _ = await govNotifyEmailSender.SendInvestigationRequestNotification("TEST_123", "Test User", _notificationTestEmailAddress, Guid.NewGuid(), DateTimeOffset.Now);
+        }
+    }
+
     private async Task TestRedaction()
     {
         // Test with fake data - should return consistent output

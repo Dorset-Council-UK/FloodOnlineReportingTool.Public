@@ -584,6 +584,24 @@
                             }
                         </dd>
                     </div>
+                    <div class="govuk-summary-list__row">
+                        <dt class="govuk-summary-list__key">Test extra info notification</dt>
+                        <dd class="govuk-summary-list__value">
+                            
+                        </dd>
+                        <dd class="govuk-summary-list__actions">
+                            @if (!string.IsNullOrWhiteSpace(_notificationTestEmailAddress) && _notificationHasTestNotification)
+                            {
+                                <ul class="govuk-summary-list__actions-list">
+                                    <li class="govuk-summary-list__actions-list-item">
+                                        <GdsLink Href="" PreventDefault OnClick="Notifcation_RequestMoreSendTest" draggable="false">
+                                            Send<span class="govuk-visually-hidden"> test request more info notification</span>
+                                        </GdsLink>
+                                    </li>
+                                </ul>
+                            }
+                        </dd>
+                    </div>
                 </dl>
             </div>
         </div>
