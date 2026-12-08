@@ -96,12 +96,12 @@ public partial class PropertyType(
     {
         _validationMessageStore.Clear();
 
-        if (!ValidatePropertyTypes() || !_editContext.Validate())
+        var propertyTypesAreValid = ValidatePropertyTypes();
+        var isValid = propertyTypesAreValid && await _editContext.ValidateAsync(_cts.Token);
+        if (isValid)
         {
-            return;
+            await OnValidSubmit();
         }
-
-        await OnValidSubmit();
     }
 
     /// <summary>
