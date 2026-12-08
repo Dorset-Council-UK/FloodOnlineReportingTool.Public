@@ -137,7 +137,7 @@ internal class GovNotifyEmailSender(
     /// <summary>
     /// This triggers an email when the user needs to fill in further details for a full flood investigation.
     /// </summary>
-    public async Task<string> SendInvestigationSubmittedNotification(string recordReference, string contactDisplayName, string contactEmail, DateTimeOffset reportDate)
+    public async Task<string> SendInvestigationSubmittedNotification(string recordReference, string contactDisplayName, string contactEmail, Guid recordGuid, DateTimeOffset reportDate)
     {
         var personalisation = new Dictionary<string, dynamic>(StringComparer.CurrentCulture)
         {
@@ -145,7 +145,7 @@ internal class GovNotifyEmailSender(
             { "display_name", contactDisplayName },
             { "contactEmail", contactEmail },
             { "record_reference", recordReference },
-            { "investigation_url", $"[Tell us more about the flood]({PublicReportsUrl()}/floodreport/investigation/{recordReference})" },
+            { "investigation_url", $"[Tell us more about the flood]({PublicReportsUrl()}/floodreport/investigation/{recordGuid})" },
             { "report_date", reportDate.GdsReadable() },
         };
         var emailAddress = contactEmail;
