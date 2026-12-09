@@ -163,6 +163,11 @@
                     </p>
                 }
               }
+              else
+              {
+                <GdsHeading Level="2" Size="GdsSize.Large">Additional contacts</GdsHeading>
+                <p><a class="govuk-link" href="@MfaAccess.StepUpUrl(navigationManager)" @onclick="() => MfaAccess.RequestStepUp(navigationManager)" @onclick:preventDefault="true">Verify your identity to add or manage additional contacts</a></p>
+              }
             </Authorized>
         </AuthorizeView>
 

@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Components.Server.Circuits;
 using Microsoft.Extensions.Options;
 using Microsoft.Identity.Web;
+using System.Security.Claims;
 
 namespace Microsoft.AspNetCore.Builder;
 
@@ -37,30 +38,6 @@ internal static class AuthenticationExtensions
         {
             options.AccessDeniedPath = $"/{GeneralPages.AccessDenied.Url}";
             options.ReturnUrlParameter = "redirectUri";
-        });
-
-        builder.Services.PostConfigure<CookieAuthenticationOptions>(CookieAuthenticationDefaults.AuthenticationScheme, options =>
-        {
-            var validatePrincipal = options.Events.OnValidatePrincipal;
-            options.Events.OnValidatePrincipal = async context =>
-            {
-                await validatePrincipal(context);
-                if (context.Principal?.Identity is not System.Security.Claims.ClaimsIdentity identity || !identity.IsAuthenticated)
-                {
-                    return;
-                }
-
-                foreach (var claim in identity.FindAll(SubscriptionAccess.AccountTypeClaim).Where(claim => claim.Issuer == SubscriptionAccess.ClaimIssuer).ToArray())
-                {
-                    identity.RemoveClaim(claim);
-                }
-
-                if (context.Properties.Items.TryGetValue(OtpAuthentication.SchemeProperty, out var scheme) &&
-                    string.Equals(scheme, OtpAuthentication.Scheme, StringComparison.Ordinal))
-                {
-                    identity.AddClaim(new System.Security.Claims.Claim(SubscriptionAccess.AccountTypeClaim, SubscriptionAccess.LightAccount, System.Security.Claims.ClaimValueTypes.String, SubscriptionAccess.ClaimIssuer));
-                }
-            };
         });
 
         // Configure all HttpClients to be resilient. For example: Identity Web + DownstreamApi
@@ -110,7 +87,8 @@ internal static class AuthenticationExtensions
                 openIdConnectScheme: OtpAuthentication.Scheme,
                 cookieScheme: null);
 
-        builder.Services.Configure<OpenIdConnectOptions>(OtpAuthentication.Scheme, options =>
+        // Identity Web copies cookie builders from these options; their callback path must match too.
+        builder.Services.Configure<MicrosoftIdentityOptions>(OtpAuthentication.Scheme, options =>
         {
             options.SignInScheme = CookieAuthenticationDefaults.AuthenticationScheme;
             options.CallbackPath = OtpAuthentication.CallbackPath;
@@ -138,6 +116,29 @@ internal static class AuthenticationExtensions
                 .Configure<IHttpClientFactory>((options, httpClientFactory) =>
                 {
                     options.Backchannel = httpClientFactory.CreateClient(clientName);
+                    var existingRedirect = options.Events.OnRedirectToIdentityProvider;
+                    options.Events.OnRedirectToIdentityProvider = async context =>
+                    {
+                        await existingRedirect(context);
+                        if (context.Properties.Items.TryGetValue(MfaAccess.StepUpContextKey, out var acrValues))
+                        {
+                            context.ProtocolMessage.AcrValues = acrValues;
+                        }
+                        if (context.Properties.Items.TryGetValue(MfaAccess.StepUpClaimsKey, out var claims))
+                        {
+                            context.ProtocolMessage.SetParameter("claims", claims);
+                        }
+                    };
+                    var existingTokenValidated = options.Events.OnTokenValidated;
+                    options.Events.OnTokenValidated = async context =>
+                    {
+                        await existingTokenValidated(context);
+                        if (context.Properties.Items.TryGetValue(MfaAccess.StepUpUserKey, out var userId) &&
+                            !string.Equals(userId, context.Principal?.UserId, StringComparison.Ordinal))
+                        {
+                            context.Fail("The MFA sign-in must use the same account.");
+                        }
+                    };
                 });
         }
     }
@@ -155,6 +156,16 @@ internal static class AuthenticationExtensions
             .WithDisplayName("OTP sign in")
             .WithSummary("Starts sign-in using the OTP identity application.")
             .AllowAnonymous();
+
+        app.MapGet("account/step-up", AccountEndpoints.StepUp)
+            .WithTags("Account")
+            .WithDisplayName("Verify your identity")
+            .RequireAuthorization();
+
+        app.MapGet("account/step-up-complete", AccountEndpoints.StepUpComplete)
+            .WithTags("Account")
+            .WithDisplayName("Complete identity verification")
+            .RequireAuthorization();
 
         app.MapGet("account/signout", AccountEndpoints.SignOut)
             .WithTags("Account")

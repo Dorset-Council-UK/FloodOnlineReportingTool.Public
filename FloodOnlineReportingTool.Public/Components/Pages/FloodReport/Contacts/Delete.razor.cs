@@ -65,10 +65,16 @@ public partial class Delete(
     {
         if (firstRender)
         {
-            if (AuthenticationState is null || !SubscriptionAccess.CanManageAdditionalContacts((await AuthenticationState).User))
+            var user = AuthenticationState is null ? null : (await AuthenticationState).User;
+            if (user?.Identity?.IsAuthenticated != true)
             {
                 logger.LogWarning("User is not permitted to delete a contact record.");
                 navigationManager.NavigateTo(GeneralPages.AccessDenied.Url);
+                return;
+            }
+            if (!MfaAccess.HasMfa(user))
+            {
+                MfaAccess.RequestStepUp(navigationManager);
                 return;
             }
 

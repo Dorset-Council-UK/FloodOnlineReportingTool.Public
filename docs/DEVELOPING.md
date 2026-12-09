@@ -179,13 +179,19 @@ Create a separate web application registration in the External ID tenant and ass
 
 Register the web redirect URIs `https://<host>/<path-base>/signin-oidc-otp` and `https://<host>/<path-base>/signout-callback-oidc-otp` on the OTP application, and configure its front-channel logout URL as `https://<host>/<path-base>/signout-oidc-otp`. Replace `<path-base>` with `GIS:PathBase` (normally `report-flooding`) and use the exact host and scheme for each environment. These paths are reserved for the OTP scheme and must not also be used by `AzureAd`.
 
+Configure these paths on the named `MicrosoftIdentityOptions`, not just `OpenIdConnectOptions`: Identity Web copies the nonce and correlation cookie builders from the former. When diagnosing correlation failures, check that the OTP challenge's `redirect_uri` and both cookies' `Path` use `/<path-base>/signin-oidc-otp`. With the HTTPS launch profile the callback is `https://localhost:7039/report-flooding/signin-oidc-otp`. After changing callback configuration, restart the application and start a fresh sign-in rather than reusing an old callback.
+
 Send users to `/<path-base>/account/signinotp` to start the OTP application's sign-in flow. An optional `redirectUri` query parameter selects a local destination after sign-in; otherwise users return to the application root. An optional `loginHint` can prefill the sign-in name. Encode query parameter values and consider that a login hint in a URL can appear in browser history and server logs. External ID may reuse an existing session or ask the user to enter their email and verify the one-time code; navigating to the endpoint does not authenticate a user without verification.
 
-On the flood report confirmation page, anonymous session owners can choose the full-account or OTP sign-in. Both lead to `floodreport/contacts/subscribe?Me=true&Owns=true` after authentication. An authenticated contact owner is sent there directly, with the verified report ID saved in session storage.
+On the flood report confirmation page, anonymous session owners can choose account or OTP sign-in. Both lead to `floodreport/contacts/subscribe?Me=true&Owns=true` after authentication. An authenticated contact owner is sent there directly, with the verified report ID saved in session storage.
 
 To test the anonymous confirmation journey, sign in as an admin, open the test page and select **Test confirmation as an anonymous session owner** under Flood report sources. It creates or reuses the test confirmation report, replaces the current report ID in the browser's protected session storage, signs out, and opens the confirmation page in the same tab. Creating the report writes to the database and publishes the usual report-created message; use an appropriate test environment. Signing in again requires the normal configured identity flow.
 
 Both sign-in methods use the same application session cookie and existing authorization policies. The OTP application must issue the required roles for role-protected features; merely using OTP does not grant those roles. Downstream API token acquisition remains configured for the original `AzureAd` application and must be configured separately if OTP users need that API.
+
+### MFA for contact and media management
+
+Configure the `c1` authentication context and an associated Conditional Access policy requiring MFA in the External ID tenant. Make the context available to both application registrations and ensure both user flows can satisfy the policy. Users can create reports, set up their own contact and upload new media after signing in. Adding additional contacts, changing or deleting contacts, and renaming or deleting previously saved media require `c1`. The challenge uses the current sign-in application, requests `c1` in the ID token and verifies the returned `acrs` claim. If the context is not returned, the user is sent to access denied rather than repeatedly challenged. Save any pending uploads before starting MFA for an existing file.
 
 Example messaging secrets file:
 ```json

@@ -11,6 +11,12 @@
     <Authorized>
         <GdsHeading Level="1">@Title</GdsHeading>
 
+        @if (_isLoading)
+        {
+            <GdsSpinner Show />
+        }
+        else
+        {
         <EditForm EditContext="_editContext" OnValidSubmit="OnValidSubmit" FormName="Media">
             <FluentValidationValidator />
             <GdsErrorSummary />
@@ -162,5 +168,6 @@
                 </div>
             }
         </EditForm>
+        }
     </Authorized>
 </AuthorizeView>

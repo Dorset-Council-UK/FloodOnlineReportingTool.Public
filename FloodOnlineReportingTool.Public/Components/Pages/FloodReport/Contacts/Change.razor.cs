@@ -100,6 +100,19 @@ public partial class Change(
 
         try
         {
+            var user = AuthenticationState is null ? null : (await AuthenticationState).User;
+            if (user?.Identity?.IsAuthenticated != true)
+            {
+                logger.LogWarning("Contact editing requires an authenticated user.");
+                navigationManager.NavigateTo(GeneralPages.AccessDenied.Url);
+                return;
+            }
+            if (!MfaAccess.HasMfa(user))
+            {
+                MfaAccess.RequestStepUp(navigationManager);
+                return;
+            }
+
             if (ContactId is null)
             {
                 logger.LogWarning("ContactId parameter is null, cannot load contact data");
@@ -166,7 +179,7 @@ public partial class Change(
     private async Task<bool> CanEditSubscriptionAsync()
     {
         var user = AuthenticationState is null ? null : (await AuthenticationState).User;
-        if (user?.Identity?.IsAuthenticated != true || ContactId is null)
+        if (!MfaAccess.HasMfa(user) || ContactId is null)
         {
             return false;
         }
@@ -175,8 +188,7 @@ public partial class Change(
         return contacts.Any(contact => !string.IsNullOrWhiteSpace(user.UserId) &&
             string.Equals(contact.ContactUserId, user.UserId, StringComparison.Ordinal) &&
             contact.SubscribeRecords.Any(subscription => subscription.IsRecordOwner) &&
-            contact.SubscribeRecords.Any(subscription => subscription.Id == ContactId &&
-                (!SubscriptionAccess.IsLightAccount(user) || SubscriptionAccess.IsOwnContact(user, contact, subscription))));
+            contact.SubscribeRecords.Any(subscription => subscription.Id == ContactId));
     }
 
     /// <summary>

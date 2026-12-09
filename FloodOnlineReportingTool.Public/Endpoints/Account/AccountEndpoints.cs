@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Options;
 using Microsoft.Identity.Web;
+using System.Security.Claims;
 
 namespace FloodOnlineReportingTool.Public.Endpoints.Account;
 
@@ -122,6 +123,72 @@ internal static class AccountEndpoints
         };
 
         return TypedResults.Challenge(properties, [OtpAuthentication.Scheme]);
+    }
+
+    internal static async Task<IResult> StepUp(HttpContext context, string? returnUrl)
+    {
+        var destination = LocalStepUpDestination(context, returnUrl);
+        if (MfaAccess.HasMfa(context.User))
+        {
+            return TypedResults.LocalRedirect(destination);
+        }
+
+        var userId = context.User.UserId;
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return TypedResults.Forbid();
+        }
+
+        var ticket = await context.AuthenticateAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+        var scheme = ticket.Properties?.Items.TryGetValue(OtpAuthentication.SchemeProperty, out var signInScheme) == true &&
+            string.Equals(signInScheme, OtpAuthentication.Scheme, StringComparison.Ordinal)
+            ? OtpAuthentication.Scheme
+            : OpenIdConnectDefaults.AuthenticationScheme;
+        var properties = new AuthenticationProperties
+        {
+            RedirectUri = QueryHelpers.AddQueryString(context.Request.PathBase.Add("/account/step-up-complete").Value!, "returnUrl", destination),
+            Items =
+            {
+                [MfaAccess.StepUpContextKey] = MfaAccess.AuthenticationContext,
+                [MfaAccess.StepUpClaimsKey] = System.Text.Json.JsonSerializer.Serialize(new { id_token = new { acrs = new { essential = true, value = MfaAccess.AuthenticationContext } } }),
+                [MfaAccess.StepUpUserKey] = userId,
+            },
+        };
+        if (scheme == OtpAuthentication.Scheme)
+        {
+            properties.Items[OtpAuthentication.SchemeProperty] = scheme;
+        }
+
+        return TypedResults.Challenge(properties, [scheme]);
+    }
+
+    internal static IResult StepUpComplete(HttpContext context, ILoggerFactory loggerFactory, string? returnUrl)
+    {
+        if (!MfaAccess.HasMfa(context.User))
+        {
+            loggerFactory.CreateLogger("AccountEndpoints").LogWarning("The identity provider did not return the required MFA authentication context.");
+            return TypedResults.LocalRedirect(context.Request.PathBase.Add($"/{GeneralPages.AccessDenied.Url}").Value!);
+        }
+
+        return TypedResults.LocalRedirect(LocalStepUpDestination(context, returnUrl));
+    }
+
+    private static string LocalStepUpDestination(HttpContext context, string? returnUrl)
+    {
+        var pathBase = context.Request.PathBase;
+        if (!string.IsNullOrWhiteSpace(returnUrl) && RedirectHttpResult.IsLocalUrl(returnUrl) &&
+            !returnUrl.Contains('\\') &&
+            !returnUrl.Split('?', '#')[0].Split('/').Any(segment => segment is "." or ".."))
+        {
+            var path = new PathString(returnUrl.Split('?', '#')[0]);
+            if ((!pathBase.HasValue || path.StartsWithSegments(pathBase, StringComparison.OrdinalIgnoreCase, out path)) &&
+                !IsAuthenticationFlowPath(path.Value.AsSpan()))
+            {
+                return returnUrl;
+            }
+        }
+
+        return pathBase.Add("/").Value!;
     }
 
     internal static async Task<Results<SignOutHttpResult, UnauthorizedHttpResult>> SignOut(HttpContext context, IOptions<GISOptions> options)

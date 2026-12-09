@@ -93,10 +93,16 @@ public partial class Create(
     {
         if (firstRender)
         {
-            if (AuthenticationState is null || !SubscriptionAccess.CanManageAdditionalContacts((await AuthenticationState).User))
+            var user = AuthenticationState is null ? null : (await AuthenticationState).User;
+            if (user?.Identity?.IsAuthenticated != true)
             {
-                logger.LogWarning("Additional contacts require a full account.");
+                logger.LogWarning("Additional contacts require an authenticated user.");
                 navigationManager.NavigateTo(GeneralPages.AccessDenied.Url);
+                return;
+            }
+            if (!MfaAccess.HasMfa(user))
+            {
+                MfaAccess.RequestStepUp(navigationManager);
                 return;
             }
 
@@ -135,10 +141,16 @@ public partial class Create(
     {
         _messageStore.Clear();
 
-        if (AuthenticationState is null || !SubscriptionAccess.CanManageAdditionalContacts((await AuthenticationState).User))
+        var user = AuthenticationState is null ? null : (await AuthenticationState).User;
+        if (user?.Identity?.IsAuthenticated != true)
         {
             logger.LogWarning("An unauthorised user attempted to add an additional contact.");
             navigationManager.NavigateTo(GeneralPages.AccessDenied.Url);
+            return;
+        }
+        if (!MfaAccess.HasMfa(user))
+        {
+            MfaAccess.RequestStepUp(navigationManager);
             return;
         }
 

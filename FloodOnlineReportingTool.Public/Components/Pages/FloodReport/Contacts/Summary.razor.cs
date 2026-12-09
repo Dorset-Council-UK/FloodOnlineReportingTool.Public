@@ -138,7 +138,7 @@ public partial class Summary(
             return;
         }
 
-        if (SubscriptionAccess.IsLightAccount(user))
+        if (!MfaAccess.HasMfa(user))
         {
             _contactModels = [];
             _numberOfUnusedRecordTypes = 0;
@@ -157,7 +157,7 @@ public partial class Summary(
     private async Task OnSubmit()
     {
         var user = AuthenticationState is null ? null : (await AuthenticationState).User;
-        var isLightAccount = SubscriptionAccess.IsLightAccount(user);
+        var hasMfa = MfaAccess.HasMfa(user);
         var userId = user.UserId;
         var contacts = await contactRepository.GetContactsByReport(_floodReportSourceId, _cts.Token);
         var owner = contacts.SelectMany(contact => contact.SubscribeRecords
@@ -177,9 +177,9 @@ public partial class Summary(
             return;
         }
 
-        var enableSubscriptionsResult = isLightAccount
-            ? await floodReportSourceRepository.EnableOwnContactSubscriptionForReport(_floodReportSourceId, userId!, _cts.Token)
-            : await floodReportSourceRepository.EnableContactSubscriptionsForReport(_floodReportSourceId, _cts.Token);
+        var enableSubscriptionsResult = hasMfa
+            ? await floodReportSourceRepository.EnableContactSubscriptionsForReport(_floodReportSourceId, _cts.Token)
+            : await floodReportSourceRepository.EnableOwnContactSubscriptionForReport(_floodReportSourceId, userId!, _cts.Token);
 
         if (!enableSubscriptionsResult.IsSuccess)
         {
@@ -203,7 +203,7 @@ public partial class Summary(
             {
                 foreach (var subscriptionRecord in contactRecord.SubscribeRecords)
                 {
-                    if (isLightAccount && !SubscriptionAccess.IsOwnContact(user, contactRecord, subscriptionRecord))
+                    if (!hasMfa && !SubscriptionAccess.IsOwnContact(user, contactRecord, subscriptionRecord))
                     {
                         continue;
                     }
