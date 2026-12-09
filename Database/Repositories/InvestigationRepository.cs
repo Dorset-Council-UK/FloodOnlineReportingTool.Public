@@ -117,7 +117,16 @@ public class InvestigationRepository(
             // Internal (handled within ApplyInternalFields)
 
             // Peak depth (handled with ApplyPeakDepth)
-            IsPeakDepthKnownId = Guid.Empty,
+            // IsPeakDepthKnownId = Guid.Empty,
+            PeakDepths = dto.InvestigationPeakDepths
+                .Select(peakDepth => new InvestigationPeakDepth()
+                {
+                    InvestigationId = investigationId,
+                    IsPeakDepthKnownId = peakDepth.IsPeakDepthKnownId,
+                    PeakCentimetres = peakDepth.PeakCentimetres,
+                    DepthLocation = peakDepth.DepthLocation,
+                })
+                .ToList(),
 
             // Service impacts
             ServiceImpacts = [.. dto.ServiceImpacts.Select(floodImpactId => new InvestigationServiceImpact(investigationId, floodImpactId))],

@@ -2,6 +2,7 @@
 using FloodOnlineReportingTool.Database.Models.Investigate;
 using FloodOnlineReportingTool.Database.Models.Status;
 using FloodOnlineReportingTool.Database.Repositories;
+using FloodOnlineReportingTool.Public.Models.FloodReport.Investigation;
 using FluentValidation;
 using FluentValidation.Results;
 using Microsoft.AspNetCore.Components;
@@ -68,10 +69,7 @@ public partial class InvestigationDtoSummary(
     // Peak depth
     [Parameter]
     public bool ShowPeakDepth { get; set; } = true;
-    private bool _isPeakDepthKnown;
-    private string? _peakDepthInsideMessage;
-    private string? _peakDepthOutsideMessage;
-    private string? _peakDepthNotKnownMessage;
+    private string? _peakDepths;
 
     // Service impacts
     [Parameter]
@@ -347,31 +345,15 @@ public partial class InvestigationDtoSummary(
 
     private void GetPeakDepth()
     {
-        // Reset all peak depth fields
-        _isPeakDepthKnown = false;
-        _peakDepthNotKnownMessage = null;
-        _peakDepthInsideMessage = null;
-        _peakDepthOutsideMessage = null;
-
-        if (!ShowPeakDepth)
+        if (InvestigationDto is not null && InvestigationDto.InvestigationPeakDepths is not null)
         {
-            return;
-        }
-
-        if (InvestigationDto.IsPeakDepthKnownId == RecordStatusIds.Yes)
-        {
-            _isPeakDepthKnown = true;
-            _peakDepthInsideMessage = BuildMessage(InvestigationDto.PeakInsideCentimetres, "{0} centimetre", "{0} centimetres");
-            _peakDepthOutsideMessage = BuildMessage(InvestigationDto.PeakOutsideCentimetres, "{0} centimetre", "{0} centimetres");
-        }
-        else if (InvestigationDto.IsPeakDepthKnownId == RecordStatusIds.No)
-        {
-            _peakDepthNotKnownMessage = "Not known";
+            _peakDepths = InvestigationDto.InvestigationPeakDepths.Count.ToString();
         }
         else
         {
-            _peakDepthNotKnownMessage = Unknown;
+            _peakDepths = "0";
         }
+
     }
 
     private void GetServiceImpact()

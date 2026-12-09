@@ -1,0 +1,68 @@
+﻿@page "/floodreport/investigation/peakdepthspage"
+@using FloodOnlineReportingTool.Public.Models.FloodReport.Investigation
+
+<PageTitle>@Title</PageTitle>
+
+<h1>Peak depths</h1>
+
+@if (_isLoading)
+{
+    <p>Loading peak depths...</p>
+}
+else if (_model.PeakDepths.Count > 0)
+{
+    <p>@_model.PeakDepths.Count @( _model.PeakDepths.Count == 1 ? "item" : "items" ) found</p>
+
+    <GdsTable T="PeakDepthDetailsViewModel"
+              Items="_model.PeakDepths"
+              Density="GdsTableDensity.SmallTextUntilTablet">
+        <HeaderContent>
+            <GdsTableTh>Depth location</GdsTableTh>
+            <GdsTableTh>Depth</GdsTableTh>
+            <GdsTableTh>Actions</GdsTableTh>
+        </HeaderContent>
+        <RowTemplate Context="item">
+            <GdsTableTd Value="@(string.IsNullOrWhiteSpace(item.DepthLocation) ? "-" : item.DepthLocation)" />
+            <GdsTableTd Value="@(item.PeakCentimetresNumber.HasValue ? $"{item.PeakCentimetresNumber} cm" : "-")" />
+            <GdsTableTd>
+                <GdsButton IsSubmit="false"
+                           CssClass="govuk-link"
+                           OnClick="() => BeginEditPeakDepth(item)"
+                           Text="Edit"
+                           aria-label="@($"Edit peak depth {item.DepthLocation ?? "entry"}")" />
+
+                <GdsButton IsSubmit="false"
+                           CssClass="govuk-link"
+                           OnClick="() => RemovePeakDepth(item)"
+                           Text="Remove"
+                           aria-label="@($"Remove peak depth {item.DepthLocation ?? "entry"}")" />
+            </GdsTableTd>
+        </RowTemplate>
+    </GdsTable>
+}
+else
+{
+    <p>No items found</p>
+}
+
+@if (!_isFormOpen)
+{
+    <p>
+        <GdsButton IsSubmit="false"
+                   OnClick="BeginAddPeakDepth"
+                   Text="Add Peak Depth" />
+    </p>
+}
+else
+{
+    <PeakDepthDetails Item="_activeItem"
+                      Editing="_isEditing"
+                      OnSave="SavePeakDepth"
+                      OnCancel="CloseForm" />
+}
+
+<p>
+    <GdsButton IsSubmit="false"
+               OnClick="OnContinue"
+               Text="Continue" />
+</p>

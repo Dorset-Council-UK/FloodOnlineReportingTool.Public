@@ -1,0 +1,76 @@
+﻿@using FloodOnlineReportingTool.Database.Models.Status
+@implements IDisposable
+
+<section id="peak-depth-form" aria-label="@(Editing ? "Edit peak depth" : "Add peak depth")">
+    <EditForm EditContext="_editContext"
+              OnValidSubmit="HandleValidSubmit"
+              FormName="PeakDepthForm">
+        <FluentValidationValidator />
+        <GdsErrorSummary />
+
+        <GdsHint>
+            <div>You will have the option to add a maximum depth for a particular location.</div>
+            <div>You may be able to measure the depth from a tide mark on a wall.</div>
+        </GdsHint>
+
+        <GdsErrorMessage />
+
+        <GdsFormGroup>
+            <GdsLabel Text="Describe the location of the depth" />
+            <GdsHint>Be as succinct as possible. Example: Kitchen facing back garden with drain</GdsHint>
+            <InputText id="depthLocation"
+                       class="govuk-input"
+                       @bind-Value="_draft.DepthLocation" />
+        </GdsFormGroup>
+
+        <GdsFormGroup>
+            <GdsFieldsetGroup>
+                <GdsFieldsetLegend>Do you know how deep the water was?</GdsFieldsetLegend>
+
+                <GdsRadios @bind-Value="_draft.IsPeakDepthKnownId">
+                    <GdsRadioItem>
+                        <GdsInputRadio Value="@RecordStatusIds.Yes" ConditionalId="conditional-depth-known" />
+                        <GdsRadioLabel Text="Yes" />
+                    </GdsRadioItem>
+
+                    <GdsRadioConditional Id="conditional-depth-known">
+                        <GdsFormGroup>
+                            <GdsLabel Text="What is the depth?" />
+                            <GdsHint>Total centimetres, Example: 5</GdsHint>
+                            <GdsErrorMessage />
+
+                            <div class="govuk-input__wrapper">
+                                <GdsInputText @bind-Value="_draft.PeakCentimetresText"
+                                              class="govuk-input govuk-input--width-3"
+                                              spellcheck="false"
+                                              inputmode="numeric" />
+                                <div class="govuk-input__suffix" aria-hidden="true">cm</div>
+                            </div>
+
+                            @if (_draft.PeakCentimetres.HasValue)
+                            {
+                                <p>This is roughly equal to @_draft.PeakFeetAndInches</p>
+                            }
+                        </GdsFormGroup>
+                    </GdsRadioConditional>
+
+                    <GdsRadioItem>
+                        <GdsInputRadio Value="@RecordStatusIds.No" />
+                        <GdsRadioLabel Text="No" />
+                    </GdsRadioItem>
+                </GdsRadios>
+            </GdsFieldsetGroup>
+        </GdsFormGroup>
+
+        <div class="govuk-button-group">
+            <GdsButton IsSubmit="true"
+                       PreventDoubleClick="true"
+                       Text="@(Editing ? "Save changes" : "Save")" />
+
+            <GdsButton IsSubmit="false"
+                       CssClass="govuk-button--secondary"
+                       OnClick="HandleCancel"
+                       Text="Cancel" />
+        </div>
+    </EditForm>
+</section>
