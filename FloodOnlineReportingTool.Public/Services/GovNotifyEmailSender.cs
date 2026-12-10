@@ -134,6 +134,28 @@ internal class GovNotifyEmailSender(
 
     }
 
+    /// <summary>
+    /// This triggers an email when the user needs to fill in further details for a full flood investigation.
+    /// </summary>
+    public async Task<string> SendInvestigationRequestNotification(string recordReference, string contactDisplayName, string contactEmail, Guid recordGuid, DateTimeOffset reportDate)
+    {
+        var personalisation = new Dictionary<string, dynamic>(StringComparer.CurrentCulture)
+        {
+            { "from_development", environment.IsDevelopment() },
+            { "display_name", contactDisplayName },
+            { "contactEmail", contactEmail },
+            { "record_reference", recordReference },
+            { "investigation_url", $"[Tell us more about the flood]({PublicReportsUrl()}/floodreport/investigation/{recordGuid})" },
+            { "report_date", reportDate.GdsReadable() },
+        };
+        var emailAddress = contactEmail;
+        if (emailAddress == null)
+        {
+            return string.Empty;
+        }
+        return await SendEmail(emailAddress, _govNotifyOptions.Templates.RequestFullReport, personalisation);
+    }
+
     // Account notifications
 
     /// <summary>
