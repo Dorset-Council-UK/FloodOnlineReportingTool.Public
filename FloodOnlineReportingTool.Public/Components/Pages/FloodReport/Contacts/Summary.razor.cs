@@ -119,7 +119,7 @@ public partial class Summary(
             var sessionReportId = await scopedSessionStorage.GetFloodReportSourceId();
             if (sessionReportId == _floodReportSourceId && !allContactRecords.SelectMany(contact => contact.SubscribeRecords).Any(subscription => subscription.IsRecordOwner))
             {
-                navigationManager.NavigateTo($"{SubscriptionPages.Home.Url}?Me=true&Owns=true");
+                navigationManager.NavigateTo(SubscriptionPages.Home.Url);
             }
             else
             {

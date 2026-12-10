@@ -14,7 +14,6 @@ namespace FloodOnlineReportingTool.Public.Components.Pages.FloodReport.Create;
 public partial class Confirmation(
     ILogger<Confirmation> logger,
     IEligibilityCheckRepository eligibilityRepository,
-    IMediaItemRepository mediaItemRepository,
     SessionStateService scopedSessionStorage,
     IAuthorizationService authorizationService,
     NavigationManager navigationManager
@@ -34,7 +33,6 @@ public partial class Confirmation(
     private bool _isSessionOwner = false;
     private bool _isContactOwner = false;
     private Guid _floodReportSourceId = Guid.Empty;
-    private int _mediaItemsCount;
 
     // Public Properties
     public string Title { get; set; } = FloodReportCreatePages.Confirmation.Title;
@@ -43,7 +41,7 @@ public partial class Confirmation(
         FloodReportPages.Home.ToGdsBreadcrumb(),
     ];
 
-    internal static string SubscriptionUrl => $"{SubscriptionPages.Home.Url}?Me=true&Owns=true";
+    internal static string SubscriptionUrl => SubscriptionPages.Home.Url;
     internal static string RegisterLoginUrl => $"{AccountPages.SignIn.Url}?redirectUri={Uri.EscapeDataString(SubscriptionUrl)}";
     private static string EmailRegistrationUrl => QueryHelpers.AddQueryString(RegisterLoginUrl, "prompt", "create");
 
@@ -160,8 +158,6 @@ public partial class Confirmation(
                 }
             }
 
-            _mediaItemsCount = await LoadMediaItemCountAsync();
-
             _isLoading = false;
             StateHasChanged();
 
@@ -180,14 +176,5 @@ public partial class Confirmation(
         await scopedSessionStorage.SaveConfirmationLoginPending(pending: true);
         await InvokeAsync(StateHasChanged);
         navigationManager.NavigateTo(destination, forceLoad: true);
-    }
-
-    private async Task<int> LoadMediaItemCountAsync()
-    {
-        if (_floodReportSourceId == Guid.Empty)
-        {
-            return 0;
-        }
-        return await mediaItemRepository.GetCountByReport(_floodReportSourceId, _cts.Token);
     }
 }

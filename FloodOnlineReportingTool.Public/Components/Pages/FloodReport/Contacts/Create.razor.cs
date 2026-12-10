@@ -108,7 +108,7 @@ public partial class Create(
             if (reportOwnerSubscribeRecord is null)
             {
                 // This is not allowed, setup an owner
-                navigationManager.NavigateTo($"{SubscriptionPages.Home.Url}?Owns=true");
+                navigationManager.NavigateTo(SubscriptionPages.Home.Url);
                 return;
             }
 

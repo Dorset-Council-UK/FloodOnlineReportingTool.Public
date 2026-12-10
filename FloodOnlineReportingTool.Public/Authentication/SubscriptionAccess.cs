@@ -6,8 +6,6 @@ namespace FloodOnlineReportingTool.Public.Authentication;
 
 internal static class SubscriptionAccess
 {
-    internal static bool CanManageAdditionalContacts(ClaimsPrincipal? user) => MfaAccess.HasMfa(user);
-
     internal static bool IsOwnContact(ClaimsPrincipal? user, ContactRecord contact, SubscribeRecord subscription) =>
         !string.IsNullOrWhiteSpace(user.UserId) &&
         string.Equals(contact.ContactUserId, user.UserId, StringComparison.Ordinal) &&

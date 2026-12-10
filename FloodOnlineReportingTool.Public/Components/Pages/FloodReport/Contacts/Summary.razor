@@ -97,7 +97,7 @@
 
         <AuthorizeView Context="authContext">
             <Authorized>
-              @if (SubscriptionAccess.CanManageAdditionalContacts(authContext.User))
+              @if (MfaAccess.HasMfa(authContext.User))
               {
                 <GdsHeading Level="2" Size="GdsSize.Large">Additional contacts</GdsHeading>
 

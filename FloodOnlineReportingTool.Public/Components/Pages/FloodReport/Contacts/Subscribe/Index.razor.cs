@@ -23,15 +23,6 @@ public partial class Index(
 ) : IPageOrder, IAsyncDisposable
 {
     // Parameters
-    [SupplyParameterFromQuery]
-    private bool Me { get; set; }
-
-    [SupplyParameterFromQuery]
-    private bool Owns { get; set; }
-
-    [SupplyParameterFromQuery]
-    private bool FromSummary { get; set; }
-
     [CascadingParameter]
     public Task<AuthenticationState>? AuthenticationState { get; set; }
 
@@ -88,8 +79,6 @@ public partial class Index(
             {
                 _userID = authState.User.UserId;
                 _userEmail = authState.User.Email;
-                Me = true;
-                Owns = true;
             }
         }
     }
@@ -116,71 +105,68 @@ public partial class Index(
                 return;
             }
 
-            if (Me)
+            // Get authentication state
+            var currentUserEmail = string.Empty;
+            var currentUserDisplayName = string.Empty;
+            if (AuthenticationState is not null)
             {
-                // Get authentication state
-                var currentUserEmail = string.Empty;
-                var currentUserDisplayName = string.Empty;
-                if (AuthenticationState is not null)
+                var authState = await AuthenticationState;
+                currentUserEmail = authState.User.Email;
+                currentUserDisplayName = authState.User.DisplayName;
+            }
+
+            // Check if this user already has a contact record
+            var contactRecord = await contactRepository.Get(_userID, _cts.Token);
+            if (contactRecord != null)
+            {
+                // Connect to the existing record and skip the subscription setup steps
+                var floodReportSourceId = await scopedSessionStorage.GetFloodReportSourceId();
+
+                LinkContactRecordResult result = contactRecord.FloodReportSources.Any(report => report.Id == floodReportSourceId)
+                    ? contactRecord
+                    : await contactRepository.LinkContactByReport(floodReportSourceId, contactRecord.Id, _cts.Token);
+                string? errorMessage = result switch
                 {
-                    var authState = await AuthenticationState;
-                    currentUserEmail = authState.User.Email;
-                    currentUserDisplayName = authState.User.DisplayName;
+                    ContactRecord => null,
+                    ContactRecordNotFound => "Could not link contact record to flood report, the contact record was not found",
+                    FloodReportSourceNotFound => "Could not link contact record to flood report, the flood report was not found",
+                };
+                if (errorMessage is not null)
+                {
+                    _messageStore.Add(_editContext.Field(nameof(Model.ContactRecord)), errorMessage);
+                    _editContext.NotifyValidationStateChanged();
+                    return;
                 }
 
-                // Check if this user already has a contact record
-                var contactRecord = await contactRepository.Get(_userID, _cts.Token);
-                if (contactRecord != null)
+                var recordOwner = (await subscribeRecordRepository.GetAll(contactRecord.Id, _cts.Token))
+                    .FirstOrDefault(subscription => subscription.IsRecordOwner);
+                if (recordOwner is not null)
                 {
-                    // Connect to the existing record and skip the subscription setup steps
-                    var floodReportSourceId = await scopedSessionStorage.GetFloodReportSourceId();
-
-                    LinkContactRecordResult result = contactRecord.FloodReportSources.Any(report => report.Id == floodReportSourceId)
-                        ? contactRecord
-                        : await contactRepository.LinkContactByReport(floodReportSourceId, contactRecord.Id, _cts.Token);
-                    string? errorMessage = result switch
-                    {
-                        ContactRecord => null,
-                        ContactRecordNotFound => "Could not link contact record to flood report, the contact record was not found",
-                        FloodReportSourceNotFound => "Could not link contact record to flood report, the flood report was not found",
-                    };
-                    if (errorMessage is not null)
-                    {
-                        _messageStore.Add(_editContext.Field(nameof(Model.ContactRecord)), errorMessage);
-                        _editContext.NotifyValidationStateChanged();
-                        return;
-                    }
-
-                    var recordOwner = (await subscribeRecordRepository.GetAll(contactRecord.Id, _cts.Token))
-                        .FirstOrDefault(subscription => subscription.IsRecordOwner);
-                    if (recordOwner is not null)
-                    {
-                        await scopedSessionStorage.SaveVerificationId(recordOwner.Id);
-                        navigationManager.NavigateTo(ContactPages.Summary.Url);
-                        return;
-                    }
+                    await scopedSessionStorage.SaveVerificationId(recordOwner.Id);
+                    navigationManager.NavigateTo(ContactPages.Summary.Url);
+                    return;
                 }
+            }
 
-                // Pre-fill email if known
-                if (string.IsNullOrWhiteSpace(Model.ContactName))
-                {
-                    Model.ContactName = currentUserDisplayName;
-                }
+            // Pre-fill email if known
+            if (string.IsNullOrWhiteSpace(Model.ContactName))
+            {
+                Model.ContactName = currentUserDisplayName;
+            }
 
-                if (string.IsNullOrWhiteSpace(Model.EmailAddress))
-                {
-                    Model.EmailAddress = currentUserEmail;
-                }
+            if (string.IsNullOrWhiteSpace(Model.EmailAddress))
+            {
+                Model.EmailAddress = currentUserEmail;
+            }
 
-                // Notify EditContext of changes
-                if (!string.IsNullOrWhiteSpace(Model.ContactName))
-                {
-                    _editContext.NotifyFieldChanged(_editContext.Field(nameof(Model.ContactName)));
-                }
-                if (!string.IsNullOrWhiteSpace(Model.EmailAddress))
-                {
-                    _editContext.NotifyFieldChanged(_editContext.Field(nameof(Model.EmailAddress)));
-                }
+            // Notify EditContext of changes
+            if (!string.IsNullOrWhiteSpace(Model.ContactName))
+            {
+                _editContext.NotifyFieldChanged(_editContext.Field(nameof(Model.ContactName)));
+            }
+            if (!string.IsNullOrWhiteSpace(Model.EmailAddress))
+            {
+                _editContext.NotifyFieldChanged(_editContext.Field(nameof(Model.EmailAddress)));
             }
 
             _isLoading = false;

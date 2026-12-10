@@ -182,7 +182,7 @@ When diagnosing correlation failures, check that the challenge's `redirect_uri` 
 
 Send users to `/<path-base>/account/signin`. Optional `redirectUri` selects a local destination and `loginHint` can prefill the email address. Encode values and remember that hints in URLs may appear in browser history and logs. A sign-in request alone is not proof of verification; External ID may reuse a valid existing session.
 
-Initial reporting remains anonymous. Each confirmation-page sign-in or registration choice saves the report session and returns to `floodreport/contacts/subscribe?Me=true&Owns=true` after authentication. Returning owners see a single **Sign in** link and use the same External ID flow to manage their own reports. Signing in does not grant roles; configure the existing app-role assignments and downstream API permissions on the single application.
+Initial reporting remains anonymous. Each confirmation-page sign-in or registration choice saves the report session and returns to `floodreport/contacts/subscribe` after authentication. Returning owners see a single **Sign in** link and use the same External ID flow to manage their own reports. Signing in does not grant roles; configure the existing app-role assignments and downstream API permissions on the single application.
 
 To test the anonymous confirmation journey, sign in as an MFA-verified admin, open the test page and select **Test confirmation as an anonymous session owner**. This creates or reuses a test report, saves its ID in protected browser session storage, signs out and opens confirmation in the same tab. It writes to the database and publishes the usual report-created message; use a suitable test environment.
 
