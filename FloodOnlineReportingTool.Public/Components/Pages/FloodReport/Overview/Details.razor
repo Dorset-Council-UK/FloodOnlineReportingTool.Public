@@ -30,7 +30,8 @@ else
             <OverviewDetailsAdmin FloodReportSourceId="@FloodReportSourceId" FloodReportSourceReference="@FloodReportSourceReference" />
         </Authorized>
         <NotAuthorized>
-            <AuthorizeView Policy="@PolicyNames.Reader" Context="userContext">
+            @* <AuthorizeView Policy="@PolicyNames.Reader" Context="userContext"> *@
+            <AuthorizeView Context="userContext">
                 <Authorized>
                     <OverviewDetailsUser FloodReportSourceId="@FloodReportSourceId" FloodReportSourceReference="@FloodReportSourceReference" />
                 </Authorized>

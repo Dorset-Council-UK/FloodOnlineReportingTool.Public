@@ -10,7 +10,8 @@
 }
 
 <GdsGridRow class="govuk-grid-row">
-    <AuthorizeView Policy="@PolicyNames.Reader">
+    <AuthorizeView >
+        @* <AuthorizeView Policy="@PolicyNames.Reader"> *@
         <NotAuthorized>
             <GdsGridColumn Width="GdsGridColumnWidth.Full">
                 <GdsWarning Text="You need to sign in to view and manage your flood reports." />
