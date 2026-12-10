@@ -156,29 +156,28 @@
                     </div>
                 }
 
-                @if (_numberOfUnusedRecordTypes > 0 && _contactModels.Count < 2)
-                {
-                    <p>
-                        <GdsLink Href="@ContactPages.Create.Url" data-prevent-double-click="true">Add additional contacts</GdsLink>
-                    </p>
-                }
-              }
-              else
-              {
-                <GdsHeading Level="2" Size="GdsSize.Large">Additional contacts</GdsHeading>
-                <p><a class="govuk-link" href="@MfaAccess.StepUpUrl(navigationManager)" @onclick="() => MfaAccess.RequestStepUp(navigationManager)" @onclick:preventDefault="true">Verify your identity to add or manage additional contacts</a></p>
-              }
-            </Authorized>
+                  }
+                  else if (_additionalContactCount > 0)
+                  {
+                    <GdsHeading Level="2" Size="GdsSize.Large">Additional contacts</GdsHeading>
+                    <p>@_additionalContactCount additional contact(s) added.</p>
+                    <p><a class="govuk-link" href="@MfaAccess.StepUpUrl(navigationManager)" @onclick="() => MfaAccess.RequestStepUp(navigationManager)" @onclick:preventDefault="true">Verify your identity to view or change other people's contact details</a></p>
+                  }
+                  @if (_numberOfUnusedRecordTypes > 0 && _additionalContactCount < 2)
+                  {
+                    <p><GdsLink Href="@ContactPages.Create.Url" data-prevent-double-click="true">Add additional contacts</GdsLink></p>
+                  }
+                </Authorized>
         </AuthorizeView>
 
         <GdsHeading Level="2" Size="GdsSize.Large">Finalise your subscriptions</GdsHeading>
 
         <AuthorizeView Context="authContext">
             <Authorized>
-                @if (SubscriptionAccess.CanManageAdditionalContacts(authContext.User))
+                @if (_additionalContactCount > 0)
                 {
                     <GdsInsetText Text="You confirm that you have permission to provide contact details for any additional contacts." />
-                    <p>If you have provided additional email addresses you understand they will receive an email asking them to verify this subscription. The email address will be deleted if they do not follow the instructions provided in this email within 3 days.</p>
+                    <p>Additional contacts receive an email asking them to accept or decline notifications. They will not receive report updates unless they accept. The invitation expires after 3 days.</p>
                 }
                 <p>You can use this login to return to the site and manage your report until it expires and personal data is removed.</p>
             </Authorized>

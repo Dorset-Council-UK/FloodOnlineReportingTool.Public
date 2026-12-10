@@ -106,8 +106,9 @@ public class SubscribeRecordRepository(
 
     public async Task<Result<SubscribeRecord>> Create(Guid contactRecordId, SubscribeRecordDto subscribeRecordDto, string? userEmail, bool userPresent, CancellationToken cancellationToken)
     {
-        // Assumption, logged in users do not need to authenticate unless it is not their email address.
-        bool isEmailVerified = string.Equals(userEmail, subscribeRecordDto.EmailAddress, StringComparison.OrdinalIgnoreCase);
+        // Additional contacts must consent even when their address matches the report owner's.
+        bool isEmailVerified = subscribeRecordDto.IsRecordOwner && !string.IsNullOrWhiteSpace(userEmail) &&
+            string.Equals(userEmail, subscribeRecordDto.EmailAddress, StringComparison.OrdinalIgnoreCase);
 
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
         await using var transaction = subscribeRecordDto.IsRecordOwner
@@ -186,6 +187,12 @@ public class SubscribeRecordRepository(
         subscribeRecord.EmailAddress = subscribeRecordDto.EmailAddress;
         subscribeRecord.ContactName = subscribeRecordDto.ContactName;
         subscribeRecord.PhoneNumber = subscribeRecordDto.PhoneNumber;
+        if (emailChanged && !subscribeRecord.IsRecordOwner)
+        {
+            subscribeRecord.IsSubscribed = false;
+            subscribeRecord.VerificationCode = RandomNumberGenerator.GetInt32(100000, 1000000);
+            subscribeRecord.VerificationExpiryUtc = DateTimeOffset.UtcNow.AddMinutes(VerificationExpiryMinutesUserNotPresent);
+        }
 
         context.ContactSubscribeRecords.Update(subscribeRecord);
         await context.SaveChangesAsync(cancellationToken);
@@ -241,6 +248,24 @@ public class SubscribeRecordRepository(
     }
 
 
+    public async Task<bool> RespondToInvitation(Guid subscribeRecordId, int verificationCode, bool accept, CancellationToken cancellationToken)
+    {
+        await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
+        var pending = context.ContactSubscribeRecords.Where(subscription => subscription.Id == subscribeRecordId &&
+            !subscription.IsRecordOwner && !subscription.IsEmailVerified &&
+            subscription.VerificationCode == verificationCode && subscription.VerificationExpiryUtc > DateTimeOffset.UtcNow);
+
+        var affected = accept
+            ? await pending.ExecuteUpdateAsync(setters => setters
+                .SetProperty(subscription => subscription.IsEmailVerified, true)
+                .SetProperty(subscription => subscription.IsSubscribed, true)
+                .SetProperty(subscription => subscription.VerificationCode, (int?)null)
+                .SetProperty(subscription => subscription.VerificationExpiryUtc, (DateTimeOffset?)null), cancellationToken)
+            : await pending.ExecuteDeleteAsync(cancellationToken);
+
+        return affected == 1;
+    }
+
     public async Task<bool> Verify(Guid subscribeRecordId, int verificationCode, CancellationToken cancellationToken)
     {
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
@@ -251,7 +276,7 @@ public class SubscribeRecordRepository(
             return false;
         }
 
-        if (subscribeRecord.VerificationCode == verificationCode && subscribeRecord.VerificationExpiryUtc > DateTimeOffset.UtcNow)
+        if (subscribeRecord.IsRecordOwner && subscribeRecord.VerificationCode == verificationCode && subscribeRecord.VerificationExpiryUtc > DateTimeOffset.UtcNow)
         {
             // Mark as verified
             subscribeRecord.IsEmailVerified = true;

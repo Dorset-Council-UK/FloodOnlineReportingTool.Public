@@ -44,7 +44,6 @@ public partial class Confirmation(
 
     internal static string SubscriptionUrl => $"{SubscriptionPages.Home.Url}?Me=true&Owns=true";
     internal static string RegisterLoginUrl => $"{AccountPages.SignIn.Url}?redirectUri={Uri.EscapeDataString(SubscriptionUrl)}";
-    internal static string OtpLoginUrl => $"{AccountPages.SignInOtp.Url}?redirectUri={Uri.EscapeDataString(SubscriptionUrl)}";
 
     protected override async Task OnInitializedAsync()
     {

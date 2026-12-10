@@ -72,11 +72,6 @@ public partial class Delete(
                 navigationManager.NavigateTo(GeneralPages.AccessDenied.Url);
                 return;
             }
-            if (!MfaAccess.HasMfa(user))
-            {
-                MfaAccess.RequestStepUp(navigationManager);
-                return;
-            }
 
             if (ContactId is null)
             {
@@ -86,10 +81,8 @@ public partial class Delete(
             }
             _contactId = ContactId ?? Guid.Empty;
 
-            if (!await CanDeleteContactAsync())
+            if (!await EnsureCanDeleteContactAsync())
             {
-                logger.LogWarning("User is not permitted to delete this contact record.");
-                navigationManager.NavigateTo(GeneralPages.AccessDenied.Url);
                 return;
             }
 
@@ -124,17 +117,8 @@ public partial class Delete(
     {
         logger.LogDebug("Deleting contact information");
 
-        if (AuthenticationState is null || !SubscriptionAccess.CanManageAdditionalContacts((await AuthenticationState).User))
+        if (!await EnsureCanDeleteContactAsync())
         {
-            logger.LogWarning("User attempted to delete a contact record without permission.");
-            navigationManager.NavigateTo(GeneralPages.AccessDenied.Url);
-            return;
-        }
-
-        if (!await CanDeleteContactAsync())
-        {
-            logger.LogWarning("User attempted to delete a contact record without report ownership.");
-            navigationManager.NavigateTo(GeneralPages.AccessDenied.Url);
             return;
         }
 
@@ -183,26 +167,31 @@ public partial class Delete(
 
     // Private Methods
 
-    private async Task<bool> CanDeleteContactAsync()
+    private async Task<bool> EnsureCanDeleteContactAsync()
     {
         var user = AuthenticationState is null ? null : (await AuthenticationState).User;
-        if (!SubscriptionAccess.CanManageAdditionalContacts(user) || string.IsNullOrWhiteSpace(user.UserId))
-        {
-            return false;
-        }
-
         var reportId = await scopedSessionStorage.GetFloodReportSourceId();
         var contacts = await contactRepository.GetContactsByReport(reportId, _cts.Token);
-        var contact = contacts.FirstOrDefault(record => record.Id == _contactId &&
+        var contact = contacts.FirstOrDefault(record => user?.Identity?.IsAuthenticated == true &&
+            !string.IsNullOrWhiteSpace(user.UserId) && record.Id == _contactId &&
             string.Equals(record.ContactUserId, user.UserId, StringComparison.Ordinal) &&
             record.SubscribeRecords.Any(subscription => subscription.IsRecordOwner));
-        if (contact is null)
+        var storedContact = contact is null ? null : await contactRepository.Get(_contactId, _cts.Token);
+        if (storedContact?.FloodReportSources.Count != 1 || !storedContact.FloodReportSources.Any(report => report.Id == reportId))
         {
+            logger.LogWarning("User is not permitted to delete this contact record.");
+            navigationManager.NavigateTo(GeneralPages.AccessDenied.Url);
             return false;
         }
 
-        var storedContact = await contactRepository.Get(_contactId, _cts.Token);
-        return storedContact?.FloodReportSources.Count == 1 && storedContact.FloodReportSources.Any(report => report.Id == reportId);
+        // GetContactsByReport includes subscriptions; Get only includes the linked reports.
+        if (contact!.SubscribeRecords.Any(subscription => !subscription.IsRecordOwner) && !MfaAccess.HasMfa(user))
+        {
+            MfaAccess.RequestStepUp(navigationManager);
+            return false;
+        }
+
+        return true;
     }
 
     private async Task<ContactModel?> GetContact()
@@ -223,6 +212,16 @@ public partial class Delete(
             _deletePermited = true;
         }
 
-        return contactRecord.ToContactModel();
+        var subscriptions = await subscribeRecordRepository.GetAll(_contactId, _cts.Token);
+        var owner = subscriptions.FirstOrDefault(subscription => subscription.IsRecordOwner);
+        if (owner is null)
+        {
+            logger.LogWarning("No owner subscription was found for contact {ContactId}.", _contactId);
+            return null;
+        }
+
+        var model = owner.ToContactModel();
+        model.Id = contactRecord.Id;
+        return model;
     }
 }

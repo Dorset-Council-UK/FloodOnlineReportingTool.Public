@@ -1,6 +1,7 @@
 ﻿@page "/floodreport/overview"
 @using FloodOnlineReportingTool.Contracts.Shared
 @using FloodOnlineReportingTool.Database.Models.Flood
+@using FloodOnlineReportingTool.Public.Authentication
 @using Microsoft.AspNetCore.Components.Authorization
 
 <PageTitle>@FloodReportPages.Overview.Title</PageTitle>
@@ -93,6 +94,14 @@
 else
 {
     <GdsHeading Level="1">@_h1TitleText</GdsHeading>
+    <AuthorizeView Roles="@RoleNames.Admin" Context="adminContext">
+        <Authorized>
+            @if (!MfaAccess.HasMfa(adminContext.User))
+            {
+                <p><a class="govuk-link" href="@MfaAccess.StepUpUrl(navigationManager)" @onclick="() => MfaAccess.RequestStepUp(navigationManager)" @onclick:preventDefault="true">Verify your identity to manage all flood reports</a></p>
+            }
+        </Authorized>
+    </AuthorizeView>
     <GdsGridRow>
         <AuthorizeView>
             <NotAuthorized>

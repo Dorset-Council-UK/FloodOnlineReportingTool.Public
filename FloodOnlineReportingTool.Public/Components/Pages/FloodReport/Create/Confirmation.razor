@@ -37,12 +37,7 @@ else
                         {
                             <li class="govuk-task-list__item govuk-task-list__item--with-link" aria-describedby="report-and-check-2-contacts">
                                 <div class="govuk-task-list__name-and-hint">
-                                    <a href="@RegisterLoginUrl" class="govuk-link govuk-task-list__link govuk-link--no-visited-state">Sign in with an account.</a>
-                                </div>
-                            </li>
-                            <li class="govuk-task-list__item govuk-task-list__item--with-link" aria-describedby="report-and-check-2-contacts">
-                                <div class="govuk-task-list__name-and-hint">
-                                    <a href="@OtpLoginUrl" class="govuk-link govuk-task-list__link govuk-link--no-visited-state">Sign in with a one-time passcode.</a>
+                                    <a href="@RegisterLoginUrl" @onclick="OnRegisterLoginClickedAsync" @onclick:preventDefault="true" class="govuk-link govuk-task-list__link govuk-link--no-visited-state">Continue with your email address.</a>
                                 </div>
                             </li>
                         }
@@ -68,7 +63,7 @@ else
                 <li>receive updates</li>
                 <li>speed up applications for any support that may be available</li>
             </ul>
-            <p>Sign in to manage your record. You may need to verify your identity again to manage contacts or edit uploaded media.</p>
+            <p>Use your email address to return to your report and receive updates. New users receive a one-time passcode by email and do not need to create a password.</p>
             <p>If registered, you can edit your record and provide updates for 6 months after which editing will be closed.</p>
             <p>Your contact details will then be removed after 18 months.</p>
         }

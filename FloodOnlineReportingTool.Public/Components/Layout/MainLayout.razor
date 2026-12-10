@@ -97,7 +97,7 @@
         get
         {
             var redirectUri = Navigation.SignInRedirectUri;
-            return string.IsNullOrWhiteSpace(redirectUri) ? AccountPages.SignInOptions.Url : $"{AccountPages.SignInOptions.Url}?redirectUri={redirectUri}";
+            return string.IsNullOrWhiteSpace(redirectUri) ? AccountPages.SignIn.Url : $"{AccountPages.SignIn.Url}?redirectUri={redirectUri}";
         }
     }
 }

@@ -3,6 +3,7 @@
 
 @using FloodOnlineReportingTool.Public.Authentication
 @using Microsoft.AspNetCore.Components.Authorization
+@inject NavigationManager NavigationManager
 
 <PageTitle>@FloodReportPages.Details.Title</PageTitle>
 
@@ -16,6 +17,14 @@
 }
 else
 {
+    <AuthorizeView Roles="@RoleNames.Admin" Context="adminContext">
+        <Authorized>
+            @if (!MfaAccess.HasMfa(adminContext.User))
+            {
+                <p><a class="govuk-link" href="@MfaAccess.StepUpUrl(NavigationManager)" @onclick="() => MfaAccess.RequestStepUp(NavigationManager)" @onclick:preventDefault="true">Verify your identity to access this report as an administrator</a></p>
+            }
+        </Authorized>
+    </AuthorizeView>
     <AuthorizeView Policy="@PolicyNames.Admin">
         <Authorized>
             <OverviewDetailsAdmin FloodReportSourceId="@FloodReportSourceId" FloodReportSourceReference="@FloodReportSourceReference" />

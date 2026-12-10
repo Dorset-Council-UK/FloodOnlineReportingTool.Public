@@ -104,8 +104,7 @@ Then add your configuration:
 - **GIS**: Used to configure the Address API and other mapping related services.
 - **GovNotify**: Used to configure the GovNotify service for sending notifications.
 - **DownstreamApis**: Used to configure downstream APIs.
-- **AzureAd**: Used to configure the existing Entra authentication application.
-- **AzureOTP**: Used to configure a separate Entra External ID application for email one-time passcode sign-in.
+- **AzureAd**: Used to configure the single Entra External ID application. Email one-time passcode is selected in its tenant user flow, not through a separate application provider.
 
 Example public secrets file:
 ```json
@@ -161,37 +160,46 @@ Example public secrets file:
     "Instance": "https://YourEntraInstance/",
     "ResponseType": "code",
     "TenantId": "YourEntraTenantID"
-  },
-  "AzureOTP": {
-    "ClientId": "YourOtpEntraClientID",
-    "ClientSecret": "YourOtpEntraClientSecret",
-    "Domain": "YourEntraDomain",
-    "Instance": "https://YourEntraInstance/",
-    "ResponseType": "code",
-    "TenantId": "YourEntraTenantID"
   }
 }
 ```
 
-### OTP sign-in
+### Email sign-in
 
-Create a separate web application registration in the External ID tenant and associate it with a user flow configured for email one-time passcode accounts. Copy the tenant settings from `AzureAd` where appropriate, but use the OTP application's own client ID and secret in `AzureOTP`. Store secrets in user secrets locally and the deployment secret store in other environments; `AzureOTP` is required at startup.
+Use the existing `AzureAd` application registration and its External ID sign-up/sign-in user flow. Under **Identity providers > Email accounts**, select **Email one-time passcode** for new accounts. Existing password accounts continue to use their existing authentication method; the application does not add a separate password route. Store credentials in user secrets locally and the deployment secret store elsewhere.
 
-Register the web redirect URIs `https://<host>/<path-base>/signin-oidc-otp` and `https://<host>/<path-base>/signout-callback-oidc-otp` on the OTP application, and configure its front-channel logout URL as `https://<host>/<path-base>/signout-oidc-otp`. Replace `<path-base>` with `GIS:PathBase` (normally `report-flooding`) and use the exact host and scheme for each environment. These paths are reserved for the OTP scheme and must not also be used by `AzureAd`.
+To avoid offering Google or Apple during public registration, remove those providers from this application's user flow. This is tenant configuration, not an application query parameter. No supported `domain_hint` has been established for forcing local email OTP while hiding social providers, so the application does not send a speculative hint. The existing optional `domainHint` parameter remains available for organisational federation where configured. Each application can be associated with only one user flow; keeping different public-registration and general-login provider selections would need a separate design, not another OTP handler.
 
-Configure these paths on the named `MicrosoftIdentityOptions`, not just `OpenIdConnectOptions`: Identity Web copies the nonce and correlation cookie builders from the former. When diagnosing correlation failures, check that the OTP challenge's `redirect_uri` and both cookies' `Path` use `/<path-base>/signin-oidc-otp`. With the HTTPS launch profile the callback is `https://localhost:7039/report-flooding/signin-oidc-otp`. After changing callback configuration, restart the application and start a fresh sign-in rather than reusing an old callback.
+See Microsoft's [user-flow setup](https://learn.microsoft.com/en-us/entra/external-id/customers/how-to-user-flow-sign-up-sign-in-customers) and [authentication methods](https://learn.microsoft.com/en-us/entra/external-id/customers/concept-authentication-methods-customers).
 
-Send users to `/<path-base>/account/signinotp` to start the OTP application's sign-in flow. An optional `redirectUri` query parameter selects a local destination after sign-in; otherwise users return to the application root. An optional `loginHint` can prefill the sign-in name. Encode query parameter values and consider that a login hint in a URL can appear in browser history and server logs. External ID may reuse an existing session or ask the user to enter their email and verify the one-time code; navigating to the endpoint does not authenticate a user without verification.
+Register web redirect URIs `https://<host>/<path-base>/signin-oidc` and `https://<host>/<path-base>/signout-callback-oidc`, and front-channel logout URL `https://<host>/<path-base>/signout-oidc`. Replace `<path-base>` with `GIS:PathBase` (normally `report-flooding`). With the HTTPS launch profile the callback is `https://localhost:7039/report-flooding/signin-oidc`.
 
-On the flood report confirmation page, anonymous session owners can choose account or OTP sign-in. Both lead to `floodreport/contacts/subscribe?Me=true&Owns=true` after authentication. An authenticated contact owner is sent there directly, with the verified report ID saved in session storage.
+When diagnosing correlation failures, check that the challenge's `redirect_uri` and the nonce and correlation cookie paths all use `/<path-base>/signin-oidc`. If overriding callbacks, configure the named `MicrosoftIdentityOptions`, not just `OpenIdConnectOptions`: Identity Web copies its cookie builders from the former. Restart and start a fresh sign-in after changes. Remove the former separate OTP application's secrets, callback registrations and deployment configuration once no deployed version uses them; its handler and routes have been removed.
 
-To test the anonymous confirmation journey, sign in as an admin, open the test page and select **Test confirmation as an anonymous session owner** under Flood report sources. It creates or reuses the test confirmation report, replaces the current report ID in the browser's protected session storage, signs out, and opens the confirmation page in the same tab. Creating the report writes to the database and publishes the usual report-created message; use an appropriate test environment. Signing in again requires the normal configured identity flow.
+Send users to `/<path-base>/account/signin`. Optional `redirectUri` selects a local destination and `loginHint` can prefill the email address. Encode values and remember that hints in URLs may appear in browser history and logs. A sign-in request alone is not proof of verification; External ID may reuse a valid existing session.
 
-Both sign-in methods use the same application session cookie and existing authorization policies. The OTP application must issue the required roles for role-protected features; merely using OTP does not grant those roles. Downstream API token acquisition remains configured for the original `AzureAd` application and must be configured separately if OTP users need that API.
+Initial reporting remains anonymous. The confirmation page offers **Continue with your email address**, saves the report session and returns to `floodreport/contacts/subscribe?Me=true&Owns=true` after sign-in. Returning owners use the same sign-in flow to manage their own reports. Signing in does not grant roles; configure the existing app-role assignments and downstream API permissions on the single application.
 
-### MFA for contact and media management
+To test the anonymous confirmation journey, sign in as an MFA-verified admin, open the test page and select **Test confirmation as an anonymous session owner**. This creates or reuses a test report, saves its ID in protected browser session storage, signs out and opens confirmation in the same tab. It writes to the database and publishes the usual report-created message; use a suitable test environment.
 
-Configure the `c1` authentication context and an associated Conditional Access policy requiring MFA in the External ID tenant. Make the context available to both application registrations and ensure both user flows can satisfy the policy. Users can create reports, set up their own contact and upload new media after signing in. Adding additional contacts, changing or deleting contacts, and renaming or deleting previously saved media require `c1`. The challenge uses the current sign-in application, requests `c1` in the ID token and verifies the returned `acrs` claim. If the context is not returned, the user is sent to access denied rather than repeatedly challenged. Save any pending uploads before starting MFA for an existing file.
+### Selective MFA and additional-contact consent
+
+Configure authentication context `c1` and an associated Conditional Access policy requiring MFA for the application. Do not apply a blanket MFA policy to routine public sign-in if that would defeat selective step-up.
+
+| Action | Requirement |
+| --- | --- |
+| Submit an initial flood report | Anonymous access |
+| Return to an owned report; create or edit own contact; add, rename or delete own report media | Signed-in owner; no application MFA step-up |
+| Invite up to two additional contacts | Signed-in owner; recipient consent, no application MFA step-up |
+| View or change saved additional-contact details | Signed-in owner with `c1` |
+| Delete own contact when that would also delete additional contacts | Signed-in owner with `c1` |
+| Administrative access to other reports or administrative test functions | Admin role and `c1` |
+
+Without MFA the contacts summary exposes only an additional-contact count, not their saved details. The step-up challenge requests `c1`, rejects switching to a different account and checks the returned `acrs` claim. Missing context leads to access denied rather than a challenge loop. Ownership checks remain in place independently of MFA. The precise sensitivity categories and retention/legal requirements remain subject to data-protection review.
+
+Additional contacts receive a protected invitation valid for three days. Opening the link does not change anything or disclose report/contact details. **Accept** verifies and subscribes the recipient; **Decline** removes their subscription details. The database consumes the invitation once, rejects expired/replayed responses and invalidates the old invitation when the address changes or a new invitation is sent. Numeric verification is reserved for the legacy owner flow and cannot bypass recipient consent. An invitation does not give report access.
+
+Configure the invitation email template to explain the accept/decline choice and expiry, using the existing `VerifyLink` placeholder. Sending failures are logged and surfaced; a saved contact is not presented as an unsaved contact. To resend, the owner opens **Change** on the saved additional contact (requiring MFA) and saves again. Persist and share ASP.NET Core Data Protection keys across application instances and deployments so links remain usable until expiry. Do not log invitation tokens. Invitation expiry is not a promise of automatic deletion; this change does not alter retention jobs.
 
 Example messaging secrets file:
 ```json

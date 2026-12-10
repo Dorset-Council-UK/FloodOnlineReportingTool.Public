@@ -25,6 +25,7 @@ var azureBlobStorageOptions = builder.AddOptions_Required<AzureBlobStorageOption
 var identityOptions = builder.AddOptions_Required<MicrosoftIdentityOptions>(Constants.AzureAd);
 builder.AddAuthentication();
 builder.Services.AddScoped<SessionStateService>();
+builder.Services.AddScoped<SubscriptionInvitationService>();
 builder.Services.AddScoped<IBlobStorageService, BlobStorageService>();
 
 builder.AddGovNotify();

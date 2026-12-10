@@ -20,7 +20,8 @@ public partial class Change(
     IContactRecordRepository contactRepository,
     ISubscribeRecordRepository subscribeRecordRepository,
     SessionStateService scopedSessionStorage,
-    IGovNotifyEmailSender govNotifyEmailSender
+    IGovNotifyEmailSender govNotifyEmailSender,
+    SubscriptionInvitationService invitationService
 ) : IPageOrder, IAsyncDisposable
 {
 
@@ -107,11 +108,6 @@ public partial class Change(
                 navigationManager.NavigateTo(GeneralPages.AccessDenied.Url);
                 return;
             }
-            if (!MfaAccess.HasMfa(user))
-            {
-                MfaAccess.RequestStepUp(navigationManager);
-                return;
-            }
 
             if (ContactId is null)
             {
@@ -132,10 +128,8 @@ public partial class Change(
                 return;
             }
 
-            if (!await CanEditSubscriptionAsync())
+            if (!await EnsureCanEditSubscriptionAsync())
             {
-                logger.LogWarning("User is not permitted to edit this subscription.");
-                navigationManager.NavigateTo(GeneralPages.AccessDenied.Url);
                 return;
             }
 
@@ -176,19 +170,30 @@ public partial class Change(
 
     // Private Methods
 
-    private async Task<bool> CanEditSubscriptionAsync()
+    private async Task<bool> EnsureCanEditSubscriptionAsync()
     {
         var user = AuthenticationState is null ? null : (await AuthenticationState).User;
-        if (!MfaAccess.HasMfa(user) || ContactId is null)
+        var contacts = await contactRepository.GetContactsByReport(_floodReportSourceId, _cts.Token);
+        var target = contacts
+            .Where(contact => user?.Identity?.IsAuthenticated == true && !string.IsNullOrWhiteSpace(user.UserId) &&
+                string.Equals(contact.ContactUserId, user.UserId, StringComparison.Ordinal) &&
+                contact.SubscribeRecords.Any(subscription => subscription.IsRecordOwner))
+            .SelectMany(contact => contact.SubscribeRecords)
+            .FirstOrDefault(subscription => subscription.Id == ContactId);
+        if (target is null)
         {
+            logger.LogWarning("User is not permitted to edit this subscription.");
+            navigationManager.NavigateTo(GeneralPages.AccessDenied.Url);
             return false;
         }
 
-        var contacts = await contactRepository.GetContactsByReport(_floodReportSourceId, _cts.Token);
-        return contacts.Any(contact => !string.IsNullOrWhiteSpace(user.UserId) &&
-            string.Equals(contact.ContactUserId, user.UserId, StringComparison.Ordinal) &&
-            contact.SubscribeRecords.Any(subscription => subscription.IsRecordOwner) &&
-            contact.SubscribeRecords.Any(subscription => subscription.Id == ContactId));
+        if (!target.IsRecordOwner && !MfaAccess.HasMfa(user))
+        {
+            MfaAccess.RequestStepUp(navigationManager);
+            return false;
+        }
+
+        return true;
     }
 
     /// <summary>
@@ -226,10 +231,8 @@ public partial class Change(
     {
         _messageStore.Clear();
 
-        if (!await CanEditSubscriptionAsync())
+        if (!await EnsureCanEditSubscriptionAsync())
         {
-            logger.LogWarning("User attempted to update a subscription without permission.");
-            navigationManager.NavigateTo(GeneralPages.AccessDenied.Url);
             return;
         }
 
@@ -281,6 +284,7 @@ public partial class Change(
             return;
         }
 
+        var contactSaved = false;
         try
         {
             SubscribeRecordDto subscribeRecordDto = new()
@@ -304,6 +308,7 @@ public partial class Change(
                 return;
             }
 
+            contactSaved = true;
             logger.LogInformation("Subscription information updated successfully");
 
             // Handle email verification if the email is not yet verified
@@ -318,48 +323,32 @@ public partial class Change(
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Error updating subscription information");
-            _messageStore.Add(_editContext.Field(nameof(_contactModel.ContactType)), "There was a problem updating the subscription information. Please try again but if this issue persists then please report a bug.");
+            logger.LogError(ex, "Error saving the subscription or sending its invitation. Contact saved: {ContactSaved}", contactSaved);
+            _messageStore.Add(_editContext.Field(nameof(_contactModel.ContactType)), contactSaved
+                ? "Your changes were saved, but the invitation could not be sent. Select Save to try sending it again."
+                : "There was a problem updating the subscription information. Please try again. If the problem continues, please report a bug.");
             _editContext.NotifyValidationStateChanged();
         }
     }
 
     private async Task SendEmailVerificationAsync(SubscribeRecord subscription)
     {
-        try
+        var updatedResult = await subscribeRecordRepository.UpdateVerificationCode(subscription, userPresent: false, _cts.Token);
+        if (!updatedResult.IsSuccess)
         {
-            // Update the verification code and expiry (userPresent: false means automatic send)
-            var updatedResult = await subscribeRecordRepository.UpdateVerificationCode(subscription, userPresent: false, _cts.Token);
-            if (!updatedResult.IsSuccess)
-            {
-                logger.LogWarning("Failed to update verification code for subscription {SubscriptionId}", subscription.Id);
-                return;
-            }
-
-            SubscribeRecord returnedSubscription = updatedResult.Value;
-            if (returnedSubscription.VerificationExpiryUtc is not DateTimeOffset expiry)
-            {
-                logger.LogWarning("Verification expiry is null for subscription {SubscriptionId}", subscription.Id);
-                return;
-            }
-
-            logger.LogInformation("Sending email verification notification");
-
-            // TODO: Implement proper verification link generation
-            // The verification link should include the verification code and subscription ID
-            // Example: /verify/{subscriptionId}?code={verificationCode}
-            await govNotifyEmailSender.SendEmailVerificationLinkNotification(
-                returnedSubscription.EmailAddress,
-                returnedSubscription.ContactName,
-                requesterName: "Unknown",
-                verificationLink: "To fix",
-                expiry
-            );
+            throw new InvalidOperationException($"Failed to update verification code for subscription {subscription.Id}.");
         }
-        catch (Exception ex)
-        {
-            logger.LogError(ex, "Error sending email verification notification for subscription {SubscriptionId}", subscription.Id);
-        }
+
+        SubscribeRecord returnedSubscription = updatedResult.Value;
+        var expiry = returnedSubscription.VerificationExpiryUtc ?? throw new InvalidOperationException("The contact invitation has no expiry.");
+
+        await govNotifyEmailSender.SendEmailVerificationLinkNotification(
+            returnedSubscription.EmailAddress,
+            returnedSubscription.ContactName,
+            requesterName: (await AuthenticationState!).User.DisplayName,
+            verificationLink: invitationService.CreateLink(returnedSubscription),
+            expiry
+        );
     }
 
 }

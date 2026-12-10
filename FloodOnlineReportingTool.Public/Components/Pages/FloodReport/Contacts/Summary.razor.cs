@@ -31,6 +31,7 @@ public partial class Summary(
     private ContactModel? _reportOwnerContact;
     private IReadOnlyCollection<ContactModel> _contactModels = [];
     private int _numberOfUnusedRecordTypes;
+    private int _additionalContactCount;
 
     private EditContext _editContext = default!;
 
@@ -138,20 +139,13 @@ public partial class Summary(
             return;
         }
 
-        if (!MfaAccess.HasMfa(user))
-        {
-            _contactModels = [];
-            _numberOfUnusedRecordTypes = 0;
-            return;
-        }
-
-        // Filter out the report owner from the additional contacts list
-        _contactModels = [.. allContactRecords
-            .SelectMany(cr => cr.SubscribeRecords)
-            .Where(sr => !sr.IsRecordOwner)
-            .Select(sr => sr.ToContactModel()),
-         ];
+        var additionalContacts = allContactRecords.SelectMany(contact => contact.SubscribeRecords)
+            .Where(subscription => !subscription.IsRecordOwner).ToArray();
+        _additionalContactCount = additionalContacts.Length;
         _numberOfUnusedRecordTypes = await contactRepository.CountUnusedRecordTypes(_floodReportSourceId, _cts.Token);
+        _contactModels = MfaAccess.HasMfa(user)
+            ? [.. additionalContacts.Select(subscription => subscription.ToContactModel())]
+            : [];
     }
 
     private async Task OnSubmit()

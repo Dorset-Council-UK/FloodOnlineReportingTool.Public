@@ -85,6 +85,11 @@ public interface ISubscribeRecordRepository
     Task<DeleteResult<SubscribeRecord>> Delete(Guid subscribeRecordId, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Accepts or declines an unexpired additional-contact invitation, consuming its verification code.
+    /// </summary>
+    Task<bool> RespondToInvitation(Guid subscribeRecordId, int verificationCode, bool accept, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Verifies a subscription record
     /// </summary>
     Task<bool> Verify(Guid subscribeRecordId, int verificationCode, CancellationToken cancellationToken);

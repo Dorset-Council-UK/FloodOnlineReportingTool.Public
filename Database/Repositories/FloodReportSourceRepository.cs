@@ -111,7 +111,10 @@ public class FloodReportSourceRepository(
         {
             foreach (var subscriptionRecord in contactRecord.SubscribeRecords)
             {
-                subscriptionRecord.IsSubscribed = true;
+                if (subscriptionRecord.IsRecordOwner || subscriptionRecord.IsEmailVerified)
+                {
+                    subscriptionRecord.IsSubscribed = true;
+                }
             }
         }
 

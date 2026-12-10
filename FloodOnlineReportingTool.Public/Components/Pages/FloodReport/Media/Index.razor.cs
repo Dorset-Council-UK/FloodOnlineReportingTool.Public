@@ -333,27 +333,6 @@ public partial class Index(
             return false;
         }
 
-        var user = AuthenticationState is null ? null : (await AuthenticationState).User;
-        if (user?.Identity?.IsAuthenticated != true)
-        {
-            logger.LogWarning("Media editing requires an authenticated user.");
-            navigationManager.NavigateTo(GeneralPages.AccessDenied.Url);
-            return false;
-        }
-
-        if (file.Id.HasValue && !MfaAccess.HasMfa(user))
-        {
-            if (Model.UploadedFiles.Any(item => !item.Id.HasValue))
-            {
-                _uploadLimitError = "Save your new uploads before verifying your identity to edit existing media.";
-            }
-            else
-            {
-                MfaAccess.RequestStepUp(navigationManager);
-            }
-            return false;
-        }
-
         return true;
     }
 

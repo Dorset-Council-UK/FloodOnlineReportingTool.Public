@@ -22,7 +22,8 @@ public partial class Create(
     IContactRecordRepository contactRepository,
     ISubscribeRecordRepository subscribeRecordRepository,
     SessionStateService scopedSessionStorage,
-    IGovNotifyEmailSender govNotifyEmailSender
+    IGovNotifyEmailSender govNotifyEmailSender,
+    SubscriptionInvitationService invitationService
 ) : IPageOrder, IAsyncDisposable
 {
     // Public Properties
@@ -47,6 +48,7 @@ public partial class Create(
     private Guid _floodReportSourceId;
     private string? _userId;
     private bool _isLoading = true;
+    private bool _contactSaved;
     private readonly CancellationTokenSource _cts = new();
 
     // Public Properties
@@ -100,11 +102,6 @@ public partial class Create(
                 navigationManager.NavigateTo(GeneralPages.AccessDenied.Url);
                 return;
             }
-            if (!MfaAccess.HasMfa(user))
-            {
-                MfaAccess.RequestStepUp(navigationManager);
-                return;
-            }
 
             _floodReportSourceId = await scopedSessionStorage.GetFloodReportSourceId();
             var reportOwnerSubscribeRecord = await subscribeRecordRepository.GetReportOwnerContactByReport(_floodReportSourceId, _cts.Token);
@@ -139,6 +136,12 @@ public partial class Create(
 
     private async Task OnSubmit()
     {
+        if (_contactSaved)
+        {
+            navigationManager.NavigateTo(ContactPages.Summary.Url);
+            return;
+        }
+
         _messageStore.Clear();
 
         var user = AuthenticationState is null ? null : (await AuthenticationState).User;
@@ -146,11 +149,6 @@ public partial class Create(
         {
             logger.LogWarning("An unauthorised user attempted to add an additional contact.");
             navigationManager.NavigateTo(GeneralPages.AccessDenied.Url);
-            return;
-        }
-        if (!MfaAccess.HasMfa(user))
-        {
-            MfaAccess.RequestStepUp(navigationManager);
             return;
         }
 
@@ -237,46 +235,18 @@ public partial class Create(
                 return;
             }
 
-            // TODO: Why create a new subscribe record and then update the verification code immediately?
-
-            SubscribeRecord subscribeRecord = generatedSubscribeRecord.Value;
-            if (!subscribeRecord.IsEmailVerified && !subscribeRecord.IsRecordOwner)
+            _contactSaved = true;
+            SubscribeRecord subscription = generatedSubscribeRecord.Value;
+            if (!subscription.IsEmailVerified)
             {
-                var updateResult = await subscribeRecordRepository.UpdateVerificationCode(subscribeRecord, userPresent: false, _cts.Token);
-                if (!updateResult.IsSuccess)
-                {
-                    foreach (var error in updateResult.Errors)
-                    {
-                        logger.LogError("Error updating verification code: {ErrorMessage}", error);
-                    }
-                    navigationManager.NavigateTo(ContactPages.Summary.Url);
-                    return;
-                }
-
-                SubscribeRecord returnedSubscription = updateResult.Value;
-                if (returnedSubscription.VerificationExpiryUtc is not DateTimeOffset expiry)
-                {
-                    logger.LogError("Error sending email verification notification");
-                    navigationManager.NavigateTo(ContactPages.Summary.Url);
-                    return;
-                }
-
-                try
-                {
-                    logger.LogInformation("Sending email verification notification");
-                    // TODO: fix this, how do we create and send link emails?
-                    var sentNotification = await govNotifyEmailSender.SendEmailVerificationLinkNotification(
-                        returnedSubscription.EmailAddress,
-                        returnedSubscription.ContactName,
-                        "Unknown",
-                        "To fix",
-                        expiry
-                        );
-                }
-                catch (Exception ex)
-                {
-                    logger.LogError(ex, "Error sending email verification notification: {ErrorMessage}", ex.Message);
-                }
+                var expiry = subscription.VerificationExpiryUtc ?? throw new InvalidOperationException("The contact invitation has no expiry.");
+                var requester = (await AuthenticationState!).User.DisplayName;
+                await govNotifyEmailSender.SendEmailVerificationLinkNotification(
+                    subscription.EmailAddress,
+                    subscription.ContactName,
+                    requester,
+                    invitationService.CreateLink(subscription),
+                    expiry);
             }
         
             logger.LogInformation("Contact information created successfully for report {FloodReportSourceId}", _floodReportSourceId);
@@ -284,8 +254,10 @@ public partial class Create(
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "There was a problem creating contact information");
-            _messageStore.Add(errorFieldIdentifier, $"There was a problem creating the contact information. Please try again but if this issue happens again then please report a bug.");
+            logger.LogError(ex, "There was a problem saving the contact or sending its invitation. Contact saved: {ContactSaved}", _contactSaved);
+            _messageStore.Add(errorFieldIdentifier, _contactSaved
+                ? "The contact was saved, but the invitation could not be sent. Return to your contacts and choose Change to send a new invitation. Viewing the saved contact requires identity verification."
+                : "There was a problem creating the contact information. Please try again. If the problem continues, please report a bug.");
             _editContext.NotifyValidationStateChanged();
         }
     }

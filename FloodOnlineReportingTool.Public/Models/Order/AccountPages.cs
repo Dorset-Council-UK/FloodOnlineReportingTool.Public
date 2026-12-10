@@ -4,9 +4,7 @@ internal static class AccountPages
 {
     private static ReadOnlySpan<char> BaseUrl => "account";
 
-    public static readonly PageInfo SignInOptions = new(BaseUrl, "/signin-options", "Choose how to sign in");
     public static readonly PageInfo SignIn = new(BaseUrl, "/signin", "Sign in");
-    public static readonly PageInfo SignInOtp = new(BaseUrl, "/signinotp", "Sign in with a one-time passcode");
     public static readonly PageInfo SignOut = new(BaseUrl, "/signout", "Sign out");
     public static readonly PageInfo SignedOut = new(BaseUrl, "/signedout", "Signed out");
     public static readonly PageInfo MyAccount = new(BaseUrl, "/myaccount", "My Account");

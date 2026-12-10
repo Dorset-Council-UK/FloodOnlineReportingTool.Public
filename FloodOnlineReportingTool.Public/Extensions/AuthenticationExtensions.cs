@@ -32,8 +32,6 @@ internal static class AuthenticationExtensions
             .AddDownstreamApi(DownstreamAPIOptions.ReportStatusApi, reportStatusApiSection)
             .AddInMemoryTokenCaches();
 
-        ConfigureOtpAuthentication(builder);
-
         builder.Services.Configure<CookieAuthenticationOptions>(CookieAuthenticationDefaults.AuthenticationScheme, options =>
         {
             options.AccessDeniedPath = $"/{GeneralPages.AccessDenied.Url}";
@@ -69,32 +67,14 @@ internal static class AuthenticationExtensions
                     context.User.IsInRole(RoleNames.Admin)))
             .AddPolicy(PolicyNames.Admin, policy => policy
                 .RequireAuthenticatedUser()
-                .RequireRole(RoleNames.Admin))
+                .RequireRole(RoleNames.Admin)
+                .RequireAssertion(context => MfaAccess.HasMfa(context.User)))
             .AddPolicy(PolicyNames.PersonalData, policy => policy
                 .RequireAuthenticatedUser()
                 .RequireRole(RoleNames.PersonalData))
             .SetFallbackPolicy(policy: null); // Anonymous access allowed
 
         return builder;
-    }
-
-    private static void ConfigureOtpAuthentication<TBuilder>(TBuilder builder) where TBuilder : IHostApplicationBuilder
-    {
-        builder.Services
-            .AddAuthentication()
-            .AddMicrosoftIdentityWebApp(
-                builder.Configuration.GetRequiredSection(OtpAuthentication.ConfigurationSection),
-                openIdConnectScheme: OtpAuthentication.Scheme,
-                cookieScheme: null);
-
-        // Identity Web copies cookie builders from these options; their callback path must match too.
-        builder.Services.Configure<MicrosoftIdentityOptions>(OtpAuthentication.Scheme, options =>
-        {
-            options.SignInScheme = CookieAuthenticationDefaults.AuthenticationScheme;
-            options.CallbackPath = OtpAuthentication.CallbackPath;
-            options.SignedOutCallbackPath = OtpAuthentication.SignedOutCallbackPath;
-            options.RemoteSignOutPath = OtpAuthentication.RemoteSignOutPath;
-        });
     }
 
     /// <summary>
@@ -109,38 +89,35 @@ internal static class AuthenticationExtensions
             .AddHttpClient(clientName)
             .AddStandardResilienceHandler();
 
-        foreach (var scheme in new[] { OpenIdConnectDefaults.AuthenticationScheme, OtpAuthentication.Scheme })
-        {
-            services
-                .AddOptions<OpenIdConnectOptions>(scheme)
-                .Configure<IHttpClientFactory>((options, httpClientFactory) =>
+        services
+            .AddOptions<OpenIdConnectOptions>(OpenIdConnectDefaults.AuthenticationScheme)
+            .Configure<IHttpClientFactory>((options, httpClientFactory) =>
+            {
+                options.Backchannel = httpClientFactory.CreateClient(clientName);
+                var existingRedirect = options.Events.OnRedirectToIdentityProvider;
+                options.Events.OnRedirectToIdentityProvider = async context =>
                 {
-                    options.Backchannel = httpClientFactory.CreateClient(clientName);
-                    var existingRedirect = options.Events.OnRedirectToIdentityProvider;
-                    options.Events.OnRedirectToIdentityProvider = async context =>
+                    await existingRedirect(context);
+                    if (context.Properties.Items.TryGetValue(MfaAccess.StepUpContextKey, out var acrValues))
                     {
-                        await existingRedirect(context);
-                        if (context.Properties.Items.TryGetValue(MfaAccess.StepUpContextKey, out var acrValues))
-                        {
-                            context.ProtocolMessage.AcrValues = acrValues;
-                        }
-                        if (context.Properties.Items.TryGetValue(MfaAccess.StepUpClaimsKey, out var claims))
-                        {
-                            context.ProtocolMessage.SetParameter("claims", claims);
-                        }
-                    };
-                    var existingTokenValidated = options.Events.OnTokenValidated;
-                    options.Events.OnTokenValidated = async context =>
+                        context.ProtocolMessage.AcrValues = acrValues;
+                    }
+                    if (context.Properties.Items.TryGetValue(MfaAccess.StepUpClaimsKey, out var claims))
                     {
-                        await existingTokenValidated(context);
-                        if (context.Properties.Items.TryGetValue(MfaAccess.StepUpUserKey, out var userId) &&
-                            !string.Equals(userId, context.Principal?.UserId, StringComparison.Ordinal))
-                        {
-                            context.Fail("The MFA sign-in must use the same account.");
-                        }
-                    };
-                });
-        }
+                        context.ProtocolMessage.SetParameter("claims", claims);
+                    }
+                };
+                var existingTokenValidated = options.Events.OnTokenValidated;
+                options.Events.OnTokenValidated = async context =>
+                {
+                    await existingTokenValidated(context);
+                    if (context.Properties.Items.TryGetValue(MfaAccess.StepUpUserKey, out var userId) &&
+                        !string.Equals(userId, context.Principal?.UserId, StringComparison.Ordinal))
+                    {
+                        context.Fail("The MFA sign-in must use the same account.");
+                    }
+                };
+            });
     }
 
     internal static WebApplication MapAuthenticationEndpoints(this WebApplication app)
@@ -149,12 +126,6 @@ internal static class AuthenticationExtensions
             .WithTags("Account")
             .WithDisplayName("Sign in")
             .WithSummary("Signs the user into the application")
-            .AllowAnonymous();
-
-        app.MapGet("account/otp-challenge", AccountEndpoints.SignInOtp)
-            .WithTags("Account")
-            .WithDisplayName("OTP sign in")
-            .WithSummary("Starts sign-in using the OTP identity application.")
             .AllowAnonymous();
 
         app.MapGet("account/step-up", AccountEndpoints.StepUp)

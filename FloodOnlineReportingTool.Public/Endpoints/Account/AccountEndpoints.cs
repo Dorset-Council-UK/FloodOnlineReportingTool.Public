@@ -82,50 +82,7 @@ internal static class AccountEndpoints
         return TypedResults.Challenge(properties, [CookieAuthenticationDefaults.AuthenticationScheme, OpenIdConnectDefaults.AuthenticationScheme]);
     }
 
-    internal static ChallengeHttpResult SignInOtp(HttpContext context, ILoggerFactory loggerFactory, string? redirectUri, string? loginHint)
-    {
-        var pathBase = context.Request.PathBase;
-        var destination = pathBase.Add("/").Value!;
-        var validDestination = false;
-
-        if (!string.IsNullOrWhiteSpace(redirectUri) &&
-            !redirectUri.Contains('\\') &&
-            !redirectUri.Split('?', '#')[0].Split('/').Any(segment => segment is "." or "..") &&
-            (redirectUri.StartsWith('/') || !Uri.TryCreate(redirectUri, UriKind.Absolute, out _)))
-        {
-            var candidate = redirectUri.StartsWith('/') ? redirectUri : $"{pathBase}/{redirectUri}";
-            if (RedirectHttpResult.IsLocalUrl(candidate))
-            {
-                var path = new PathString(candidate.Split('?', '#')[0]);
-                if (pathBase.HasValue && path.StartsWithSegments(pathBase, StringComparison.OrdinalIgnoreCase, out var remainingPath))
-                {
-                    path = remainingPath;
-                }
-
-                if (!IsAuthenticationFlowPath(path.Value.AsSpan()))
-                {
-                    destination = candidate;
-                    validDestination = true;
-                }
-            }
-        }
-
-        if (!string.IsNullOrWhiteSpace(redirectUri) && !validDestination)
-        {
-            loggerFactory.CreateLogger("AccountEndpoints").LogWarning("Rejected an invalid OTP sign-in redirect URI.");
-        }
-
-        var properties = new AuthenticationProperties
-        {
-            RedirectUri = destination,
-            Items = { [OtpAuthentication.SchemeProperty] = OtpAuthentication.Scheme },
-            Parameters = { [Constants.LoginHint] = loginHint },
-        };
-
-        return TypedResults.Challenge(properties, [OtpAuthentication.Scheme]);
-    }
-
-    internal static async Task<IResult> StepUp(HttpContext context, string? returnUrl)
+    internal static IResult StepUp(HttpContext context, string? returnUrl)
     {
         var destination = LocalStepUpDestination(context, returnUrl);
         if (MfaAccess.HasMfa(context.User))
@@ -139,11 +96,6 @@ internal static class AccountEndpoints
             return TypedResults.Forbid();
         }
 
-        var ticket = await context.AuthenticateAsync(CookieAuthenticationDefaults.AuthenticationScheme);
-        var scheme = ticket.Properties?.Items.TryGetValue(OtpAuthentication.SchemeProperty, out var signInScheme) == true &&
-            string.Equals(signInScheme, OtpAuthentication.Scheme, StringComparison.Ordinal)
-            ? OtpAuthentication.Scheme
-            : OpenIdConnectDefaults.AuthenticationScheme;
         var properties = new AuthenticationProperties
         {
             RedirectUri = QueryHelpers.AddQueryString(context.Request.PathBase.Add("/account/step-up-complete").Value!, "returnUrl", destination),
@@ -154,12 +106,7 @@ internal static class AccountEndpoints
                 [MfaAccess.StepUpUserKey] = userId,
             },
         };
-        if (scheme == OtpAuthentication.Scheme)
-        {
-            properties.Items[OtpAuthentication.SchemeProperty] = scheme;
-        }
-
-        return TypedResults.Challenge(properties, [scheme]);
+        return TypedResults.Challenge(properties, [OpenIdConnectDefaults.AuthenticationScheme]);
     }
 
     internal static IResult StepUpComplete(HttpContext context, ILoggerFactory loggerFactory, string? returnUrl)
@@ -191,12 +138,12 @@ internal static class AccountEndpoints
         return pathBase.Add("/").Value!;
     }
 
-    internal static async Task<Results<SignOutHttpResult, UnauthorizedHttpResult>> SignOut(HttpContext context, IOptions<GISOptions> options)
+    internal static Results<SignOutHttpResult, UnauthorizedHttpResult> SignOut(IOptions<GISOptions> options)
     {
-        return await CreateSignOut(context, $"/{options.Value.PathBase}/account/signedout");
+        return CreateSignOut($"/{options.Value.PathBase}/account/signedout");
     }
 
-    internal static async Task<Results<SignOutHttpResult, BadRequest>> SignOutForConfirmationTest(HttpContext context, ILoggerFactory loggerFactory, string? reference)
+    internal static Results<SignOutHttpResult, BadRequest> SignOutForConfirmationTest(HttpContext context, ILoggerFactory loggerFactory, string? reference)
     {
         if (string.IsNullOrWhiteSpace(reference))
         {
@@ -205,23 +152,17 @@ internal static class AccountEndpoints
         }
 
         var destination = QueryHelpers.AddQueryString($"{context.Request.PathBase}/{FloodReportCreatePages.Confirmation.Url}", "reference", reference);
-        return await CreateSignOut(context, destination);
+        return CreateSignOut(destination);
     }
 
-    private static async Task<SignOutHttpResult> CreateSignOut(HttpContext context, string redirectUri)
+    private static SignOutHttpResult CreateSignOut(string redirectUri)
     {
-        var ticket = await context.AuthenticateAsync(CookieAuthenticationDefaults.AuthenticationScheme);
-        var scheme = ticket.Properties?.Items.TryGetValue(OtpAuthentication.SchemeProperty, out var signInScheme) == true &&
-            string.Equals(signInScheme, OtpAuthentication.Scheme, StringComparison.Ordinal)
-            ? OtpAuthentication.Scheme
-            : OpenIdConnectDefaults.AuthenticationScheme;
-
         var properties = new AuthenticationProperties
         {
             RedirectUri = redirectUri,
         };
 
-        return TypedResults.SignOut(properties, [CookieAuthenticationDefaults.AuthenticationScheme, scheme]);
+        return TypedResults.SignOut(properties, [CookieAuthenticationDefaults.AuthenticationScheme, OpenIdConnectDefaults.AuthenticationScheme]);
     }
 
     internal static Results<ChallengeHttpResult, UnauthorizedHttpResult, ForbidHttpResult> IdentityChallenge(
@@ -245,11 +186,6 @@ internal static class AccountEndpoints
             { Constants.LoginHint, loginHint },
             { Constants.DomainHint, domainHint },
         };
-
-        if (string.Equals(scheme, OtpAuthentication.Scheme, StringComparison.Ordinal))
-        {
-            items[OtpAuthentication.SchemeProperty] = OtpAuthentication.Scheme;
-        }
 
         var oAuthChallengeProperties = new OAuthChallengeProperties(items, parameters);
         if (scope != null)
