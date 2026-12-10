@@ -58,19 +58,26 @@ internal static class AccountEndpoints
         return RedirectHttpResult.IsLocalUrl(absolutePath) ? absolutePath : null;
     }
 
-    internal static async Task<Results<ChallengeHttpResult, UnauthorizedHttpResult, ForbidHttpResult>> SignIn(
+    internal static Results<ChallengeHttpResult, UnauthorizedHttpResult, ForbidHttpResult, BadRequest> SignIn(
         IOptions<GISOptions> options,
+        ILoggerFactory loggerFactory,
         string? redirectUri,
         string? loginHint,
-        string? domainHint
+        string? domainHint,
+        string? prompt
     )
     {
-        await Task.CompletedTask;
+        if (prompt is not null && !string.Equals(prompt, "create", StringComparison.Ordinal))
+        {
+            loggerFactory.CreateLogger("AccountEndpoints").LogWarning("An unsupported sign-in prompt was requested.");
+            return TypedResults.BadRequest();
+        }
 
         var normalisedRedirectUri = NormaliseRedirectUrl(redirectUri, options.Value.PathBase);
 
-        var properties = new AuthenticationProperties
+        var properties = new OpenIdConnectChallengeProperties
         {
+            Prompt = prompt,
             RedirectUri = normalisedRedirectUri ?? $"/{options.Value.PathBase}",
             Parameters =
             {

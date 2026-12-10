@@ -6,6 +6,7 @@ using GdsBlazorComponents;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.AspNetCore.WebUtilities;
 using System.Security.Claims;
 
 namespace FloodOnlineReportingTool.Public.Components.Pages.FloodReport.Create;
@@ -44,6 +45,7 @@ public partial class Confirmation(
 
     internal static string SubscriptionUrl => $"{SubscriptionPages.Home.Url}?Me=true&Owns=true";
     internal static string RegisterLoginUrl => $"{AccountPages.SignIn.Url}?redirectUri={Uri.EscapeDataString(SubscriptionUrl)}";
+    private static string EmailRegistrationUrl => QueryHelpers.AddQueryString(RegisterLoginUrl, "prompt", "create");
 
     protected override async Task OnInitializedAsync()
     {
@@ -173,11 +175,11 @@ public partial class Confirmation(
         }
     }
 
-    private async Task OnRegisterLoginClickedAsync()
+    private async Task OnRegisterLoginClickedAsync(string destination)
     {
         await scopedSessionStorage.SaveConfirmationLoginPending(pending: true);
         await InvokeAsync(StateHasChanged);
-        navigationManager.NavigateTo(RegisterLoginUrl, forceLoad: true);
+        navigationManager.NavigateTo(destination, forceLoad: true);
     }
 
     private async Task<int> LoadMediaItemCountAsync()
