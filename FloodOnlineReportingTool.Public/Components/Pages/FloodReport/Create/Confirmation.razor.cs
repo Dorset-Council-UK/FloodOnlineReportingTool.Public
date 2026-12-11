@@ -14,6 +14,7 @@ namespace FloodOnlineReportingTool.Public.Components.Pages.FloodReport.Create;
 public partial class Confirmation(
     ILogger<Confirmation> logger,
     IEligibilityCheckRepository eligibilityRepository,
+    IFloodReportSourceRepository floodReportSourceRepository,
     SessionStateService scopedSessionStorage,
     IAuthorizationService authorizationService,
     NavigationManager navigationManager
@@ -45,49 +46,6 @@ public partial class Confirmation(
     internal static string RegisterLoginUrl => $"{AccountPages.SignIn.Url}?redirectUri={Uri.EscapeDataString(SubscriptionUrl)}";
     private static string EmailRegistrationUrl => QueryHelpers.AddQueryString(RegisterLoginUrl, "prompt", "create");
 
-    protected override async Task OnInitializedAsync()
-    {
-        if (string.IsNullOrWhiteSpace(Reference))
-        {
-            logger.LogError("Reference is missing in the query string for the confirmation page");
-        }
-
-        // check permissions
-
-        if (AuthenticationState is not null)
-        {
-            var authState = await AuthenticationState;
-            _isAuthenticated = authState.User.Identity?.IsAuthenticated == true;
-            if (_isAuthenticated)
-            {
-                var readerPolicyCheck = await authorizationService.AuthorizeAsync(authState.User, PolicyNames.Reader);
-                _isReader = readerPolicyCheck.Succeeded;
-                logger.LogInformation("User is signed in, reader policy: {IsReader}", _isReader);
-
-                string? userId = authState.User.UserId;
-                if (!string.IsNullOrWhiteSpace(userId) && !string.IsNullOrWhiteSpace(Reference))
-                {
-                    // Check if the user has reported a flood report source
-                    var eligibilityCheck = await eligibilityRepository.ReportedByUser(userId, Reference, _cts.Token);
-                    if (eligibilityCheck is null)
-                    {
-                        _isContactOwner = false;
-                        _isSessionOwner = false;
-                        _floodReportSourceId = Guid.Empty;
-                    }
-                    else
-                    {
-                        _isContactOwner = true;
-                        _isSessionOwner = false;
-                        _floodReportSourceId = eligibilityCheck.FloodReportSource?.Id ?? Guid.Empty;
-                    }
-
-                    logger.LogInformation("Signed in user, contact owner: {IsContactOwner}, flood report source ID: {FloodReportSourceId}", _isContactOwner, _floodReportSourceId);
-                }
-            }
-        }
-    }
-
     public async ValueTask DisposeAsync()
     {
         try
@@ -107,55 +65,59 @@ public partial class Confirmation(
     {
         if (firstRender)
         {
-            // read from protected session storage
-
-            if (_isAuthenticated && _isContactOwner)
+            if (string.IsNullOrWhiteSpace(Reference))
             {
-                if (_floodReportSourceId == Guid.Empty)
-                {
-                    logger.LogError("The contact owner's flood report source ID was not found for the confirmation page");
-                    throw new InvalidOperationException("The flood report source could not be loaded.");
-                }
+                logger.LogError("Reference is missing in the query string for the confirmation page");
+            }
 
+            if (AuthenticationState is not null)
+            {
+                var authState = await AuthenticationState;
+                _isAuthenticated = authState.User.Identity?.IsAuthenticated == true;
+                if (_isAuthenticated)
+                {
+                    var readerPolicyCheck = await authorizationService.AuthorizeAsync(authState.User, PolicyNames.Reader);
+                    _isReader = readerPolicyCheck.Succeeded;
+                    logger.LogInformation("User is signed in, reader policy: {IsReader}", _isReader);
+
+                    string? userId = authState.User.UserId;
+                    if (!string.IsNullOrWhiteSpace(userId) && !string.IsNullOrWhiteSpace(Reference))
+                    {
+                        var report = await floodReportSourceRepository.ReportedByUser(userId, Reference.ReplaceLineEndings(""), _cts.Token);
+                        _isContactOwner = report is not null;
+                        _floodReportSourceId = report?.Id ?? Guid.Empty;
+                        logger.LogInformation("Signed in user, contact owner: {IsContactOwner}, flood report source ID: {FloodReportSourceId}", _isContactOwner, _floodReportSourceId);
+                    }
+                }
+            }
+
+            if (!_isContactOwner && !string.IsNullOrWhiteSpace(Reference))
+            {
+                var eligibilityCheck = await eligibilityRepository.GetByReference(Reference, _cts.Token);
+                _floodReportSourceId = eligibilityCheck?.FloodReportSource?.Id ?? Guid.Empty;
+
+                var sessionFloodReportSourceId = await scopedSessionStorage.GetFloodReportSourceId();
+                _isSessionOwner = sessionFloodReportSourceId != Guid.Empty && sessionFloodReportSourceId == _floodReportSourceId;
+                logger.LogInformation("Session owner: {IsSessionOwner}, flood report source ID: {FloodReportSourceId}", _isSessionOwner, _floodReportSourceId);
+
+                if (_isSessionOwner && !_isAuthenticated)
+                {
+                    var sessionConfirmationAccessConsumed = await scopedSessionStorage.GetConfirmationAccessConsumed();
+                    var sessionConfirmationLoginPending = await scopedSessionStorage.GetConfirmationLoginPending();
+                    if (!sessionConfirmationAccessConsumed || sessionConfirmationLoginPending)
+                    {
+                        await scopedSessionStorage.SaveConfirmationAccessConsumed(consumed: true);
+                    }
+                }
+            }
+
+            if (_isAuthenticated && (_isContactOwner || _isSessionOwner))
+            {
                 await scopedSessionStorage.SaveFloodReportSourceId(_floodReportSourceId);
                 await scopedSessionStorage.SaveConfirmationAccessConsumed(consumed: true);
                 await scopedSessionStorage.SaveConfirmationLoginPending(pending: false);
                 navigationManager.NavigateTo(SubscriptionUrl);
                 return;
-            }
-
-            if (_isAuthenticated && _isReader)
-            {
-                // signed in and reader
-                await scopedSessionStorage.SaveFloodReportSourceId(_floodReportSourceId);
-                await scopedSessionStorage.SaveConfirmationAccessConsumed(consumed: true);
-                await scopedSessionStorage.SaveConfirmationLoginPending(pending: false);
-            }
-
-            if (!_isAuthenticated)
-            {
-                // not signed in
-                logger.LogInformation("User is not signed in");
-
-                if (!string.IsNullOrWhiteSpace(Reference))
-                {
-                    // need the reference
-                    var eligibilityCheck = await eligibilityRepository.GetByReference(Reference, _cts.Token);
-                    _floodReportSourceId = eligibilityCheck?.FloodReportSource?.Id ?? Guid.Empty;
-
-                    var sessionFloodReportSourceId = await scopedSessionStorage.GetFloodReportSourceId();
-                    var sessionConfirmationAccessConsumed = await scopedSessionStorage.GetConfirmationAccessConsumed();
-                    var sessionConfirmationLoginPending = await scopedSessionStorage.GetConfirmationLoginPending();
-
-                    _isContactOwner = false;
-                    _isSessionOwner = sessionFloodReportSourceId != Guid.Empty && sessionFloodReportSourceId == _floodReportSourceId;
-                    logger.LogInformation("Not signed in user, session owner: {IsSessionOwner}, flood report source ID: {FloodReportSourceId}", _isSessionOwner, _floodReportSourceId);
-
-                    if (_isSessionOwner && (!sessionConfirmationAccessConsumed || sessionConfirmationLoginPending))
-                    {
-                        await scopedSessionStorage.SaveConfirmationAccessConsumed(consumed: true);
-                    }
-                }
             }
 
             _isLoading = false;
