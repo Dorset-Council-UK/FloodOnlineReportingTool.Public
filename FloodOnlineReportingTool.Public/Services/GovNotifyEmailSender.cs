@@ -1,4 +1,5 @@
 ﻿using FloodOnlineReportingTool.Public.Options;
+using FloodOnlineReportingTool.Database.Services;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.Options;
 using Notify.Client;

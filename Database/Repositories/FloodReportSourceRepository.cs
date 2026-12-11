@@ -6,6 +6,7 @@ using FloodOnlineReportingTool.Database.Models.Flood;
 using FloodOnlineReportingTool.Database.Models.Messaging;
 using FloodOnlineReportingTool.Database.Models.ResultModels;
 using FloodOnlineReportingTool.Database.Options;
+using FloodOnlineReportingTool.Database.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -18,7 +19,8 @@ public class FloodReportSourceRepository(
     ILogger<FloodReportSourceRepository> logger,
     ICommonRepository commonRepository,
     IOptions<GISOptions> options,
-    IDbContextFactory<PublicDbContext> contextFactory
+    IDbContextFactory<PublicDbContext> contextFactory,
+    IGovNotifyEmailSender govNotifyEmailSender
 ) : IFloodReportSourceRepository
 {
     private readonly GISOptions _gisOptions = options.Value;
@@ -430,6 +432,18 @@ public class FloodReportSourceRepository(
 
         context.Update(floodReportSource);
         await context.SaveChangesAsync(ct);
+
+        // TODO : Add a message to the outbox for this update, so that the email can be sent to the user when the status changes
+        //if (// if flood status is action needed)
+        //{
+        //    await govNotifyEmailSender.SendInvestigationRequestNotification(
+        //        floodReportSource.Reference,
+        //        // display_name
+        //        // email address
+        //        floodReportSource.Id,
+        //        floodReportSource.CreatedUtc
+        //    );
+        //}
 
         logger.LogInformation("Updated flood report source for reference {Reference}", reference);
         return Result<FloodReportSource?>.Success(floodReportSource);
