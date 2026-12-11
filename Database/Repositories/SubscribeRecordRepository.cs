@@ -110,50 +110,56 @@ public class SubscribeRecordRepository(
         bool isEmailVerified = subscribeRecordDto.IsRecordOwner && !string.IsNullOrWhiteSpace(userEmail) &&
             string.Equals(userEmail, subscribeRecordDto.EmailAddress, StringComparison.OrdinalIgnoreCase);
 
-        await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
-        await using var transaction = subscribeRecordDto.IsRecordOwner
-            ? null
-            : await context.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+        await using var strategyContext = await contextFactory.CreateDbContextAsync(cancellationToken);
+        var strategy = strategyContext.Database.CreateExecutionStrategy();
 
-        if (!subscribeRecordDto.IsRecordOwner && await context.ContactSubscribeRecords
-            .CountAsync(record => record.ContactRecordId == contactRecordId && !record.IsRecordOwner, cancellationToken) >= 2)
+        return await strategy.ExecuteAsync(async () =>
         {
-            return Result<SubscribeRecord>.Failure(["You can add up to two additional contacts."]);
-        }
+            await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
+            await using var transaction = subscribeRecordDto.IsRecordOwner
+                ? null
+                : await context.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
 
-        // Only allow 1 instance of each type of contact to be created
-        var contactTypeAlreadyExists = await context.ContactSubscribeRecords
-            .Where(sr => sr.ContactRecordId == contactRecordId && sr.ContactType == subscribeRecordDto.ContactType)
-            .AnyAsync(cancellationToken);
-        if (contactTypeAlreadyExists)
-        {
-            return Result<SubscribeRecord>.Failure([$"A contact record of type {subscribeRecordDto.ContactType} already exists for the user"]);
-        }
+            if (!subscribeRecordDto.IsRecordOwner && await context.ContactSubscribeRecords
+                .CountAsync(record => record.ContactRecordId == contactRecordId && !record.IsRecordOwner, cancellationToken) >= 2)
+            {
+                return Result<SubscribeRecord>.Failure(["You can add up to two additional contacts."]);
+            }
 
-        SubscribeRecord newSubscription = new()
-        {
-            ContactRecordId = contactRecordId,
-            ContactType = subscribeRecordDto.ContactType,
-            ContactName = subscribeRecordDto.ContactName,
-            EmailAddress = subscribeRecordDto.EmailAddress,
-            PhoneNumber = subscribeRecordDto.PhoneNumber,
-            IsEmailVerified = isEmailVerified,
-            IsSubscribed = false,
-            IsRecordOwner = subscribeRecordDto.IsRecordOwner,
-            CreatedUtc = DateTimeOffset.UtcNow,
-            VerificationCode = RandomNumberGenerator.GetInt32(100000, 1000000),
-            VerificationExpiryUtc = DateTimeOffset.UtcNow.AddMinutes(userPresent ? VerificationExpiryMinutesUserPresent : VerificationExpiryMinutesUserNotPresent),
-            RedactionDate = DateTimeOffset.UtcNow.AddMinutes(RedactionDelayMinutes),
-        };
+            // Only allow 1 instance of each type of contact to be created
+            var contactTypeAlreadyExists = await context.ContactSubscribeRecords
+                .Where(sr => sr.ContactRecordId == contactRecordId && sr.ContactType == subscribeRecordDto.ContactType)
+                .AnyAsync(cancellationToken);
+            if (contactTypeAlreadyExists)
+            {
+                return Result<SubscribeRecord>.Failure([$"A contact record of type {subscribeRecordDto.ContactType} already exists for the user"]);
+            }
 
-        context.ContactSubscribeRecords.Add(newSubscription);
-        await context.SaveChangesAsync(cancellationToken);
-        if (transaction is not null)
-        {
-            await transaction.CommitAsync(cancellationToken);
-        }
+            SubscribeRecord newSubscription = new()
+            {
+                ContactRecordId = contactRecordId,
+                ContactType = subscribeRecordDto.ContactType,
+                ContactName = subscribeRecordDto.ContactName,
+                EmailAddress = subscribeRecordDto.EmailAddress,
+                PhoneNumber = subscribeRecordDto.PhoneNumber,
+                IsEmailVerified = isEmailVerified,
+                IsSubscribed = false,
+                IsRecordOwner = subscribeRecordDto.IsRecordOwner,
+                CreatedUtc = DateTimeOffset.UtcNow,
+                VerificationCode = RandomNumberGenerator.GetInt32(100000, 1000000),
+                VerificationExpiryUtc = DateTimeOffset.UtcNow.AddMinutes(userPresent ? VerificationExpiryMinutesUserPresent : VerificationExpiryMinutesUserNotPresent),
+                RedactionDate = DateTimeOffset.UtcNow.AddMinutes(RedactionDelayMinutes),
+            };
 
-        return Result<SubscribeRecord>.Success(newSubscription);
+            context.ContactSubscribeRecords.Add(newSubscription);
+            await context.SaveChangesAsync(cancellationToken);
+            if (transaction is not null)
+            {
+                await transaction.CommitAsync(cancellationToken);
+            }
+
+            return Result<SubscribeRecord>.Success(newSubscription);
+        });
     }
 
     public async Task<Result<SubscribeRecord>> Update(SubscribeRecord originalRecord, SubscribeRecordDto subscribeRecordDto, string? verifiedOwnerEmail, CancellationToken cancellationToken)
