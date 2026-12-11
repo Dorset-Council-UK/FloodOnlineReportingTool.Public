@@ -18,6 +18,9 @@ public partial class OverviewDetailsAnonymous(
     [CascadingParameter]
     public Task<AuthenticationState>? AuthenticationState { get; set; }
 
+    [Parameter]
+    public string? FloodReportSourceReference { get; set; }
+
     private readonly CancellationTokenSource _cts = new();
     private FloodReportSource? _floodReportSource;
     private EligibilityResult? _eligibilityResult;
@@ -53,11 +56,12 @@ public partial class OverviewDetailsAnonymous(
                 var floodReportSourceId = await sessionStateService.GetFloodReportSourceId();
                 if (floodReportSourceId != Guid.Empty)
                 {
-                    // Can we get the stored flood report source by ID
-                    _floodReportSource = await floodReportSourceRepository.GetById(floodReportSourceId, _cts.Token);
+                    var sessionReport = await floodReportSourceRepository.GetById(floodReportSourceId, _cts.Token);
 
-                    if (_floodReportSource is not null)
+                    if (sessionReport is not null &&
+                        string.Equals(sessionReport.Reference, FloodReportSourceReference, StringComparison.Ordinal))
                     {
+                        _floodReportSource = sessionReport;
                         // Check if the users access has expired
                         if (_floodReportSource.ReportOwnerAccessUntil is not null)
                         {

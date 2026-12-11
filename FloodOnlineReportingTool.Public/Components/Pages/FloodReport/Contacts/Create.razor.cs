@@ -3,6 +3,7 @@ using FloodOnlineReportingTool.Database.Models.Contact;
 using FloodOnlineReportingTool.Database.Models.Contact.Subscribe;
 using FloodOnlineReportingTool.Database.Models.Results;
 using FloodOnlineReportingTool.Database.Repositories;
+using FloodOnlineReportingTool.Public.Authentication;
 using FloodOnlineReportingTool.Public.Models.FloodReport.Contact;
 using FloodOnlineReportingTool.Public.Models.Order;
 using FloodOnlineReportingTool.Public.Services;
@@ -21,7 +22,8 @@ public partial class Create(
     IContactRecordRepository contactRepository,
     ISubscribeRecordRepository subscribeRecordRepository,
     SessionStateService scopedSessionStorage,
-    IGovNotifyEmailSender govNotifyEmailSender
+    IGovNotifyEmailSender govNotifyEmailSender,
+    SubscriptionInvitationService invitationService
 ) : IPageOrder, IAsyncDisposable
 {
     // Public Properties
@@ -46,6 +48,7 @@ public partial class Create(
     private Guid _floodReportSourceId;
     private string? _userId;
     private bool _isLoading = true;
+    private bool _contactSaved;
     private readonly CancellationTokenSource _cts = new();
 
     // Public Properties
@@ -91,13 +94,31 @@ public partial class Create(
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (firstRender)
-        {           
+        {
+            var user = AuthenticationState is null ? null : (await AuthenticationState).User;
+            if (user?.Identity?.IsAuthenticated != true)
+            {
+                logger.LogWarning("Additional contacts require an authenticated user.");
+                navigationManager.NavigateTo(GeneralPages.AccessDenied.Url);
+                return;
+            }
+
             _floodReportSourceId = await scopedSessionStorage.GetFloodReportSourceId();
             var reportOwnerSubscribeRecord = await subscribeRecordRepository.GetReportOwnerContactByReport(_floodReportSourceId, _cts.Token);
             if (reportOwnerSubscribeRecord is null)
             {
                 // This is not allowed, setup an owner
-                navigationManager.NavigateTo($"{SubscriptionPages.Home.Url}?Owns=true");
+                navigationManager.NavigateTo(SubscriptionPages.Home.Url);
+                return;
+            }
+
+            var contacts = await contactRepository.GetContactsByReport(_floodReportSourceId, _cts.Token);
+            if (!contacts.Any(contact => !string.IsNullOrWhiteSpace(_userId) &&
+                string.Equals(contact.ContactUserId, _userId, StringComparison.Ordinal) &&
+                contact.SubscribeRecords.Any(subscription => subscription.IsRecordOwner)))
+            {
+                logger.LogWarning("User is not the owner of the requested report.");
+                navigationManager.NavigateTo(GeneralPages.AccessDenied.Url);
                 return;
             }
 
@@ -115,7 +136,29 @@ public partial class Create(
 
     private async Task OnSubmit()
     {
+        if (_contactSaved)
+        {
+            navigationManager.NavigateTo(ContactPages.Summary.Url);
+            return;
+        }
+
         _messageStore.Clear();
+
+        var user = AuthenticationState is null ? null : (await AuthenticationState).User;
+        if (user?.Identity?.IsAuthenticated != true)
+        {
+            logger.LogWarning("An unauthorised user attempted to add an additional contact.");
+            navigationManager.NavigateTo(GeneralPages.AccessDenied.Url);
+            return;
+        }
+
+        var contacts = await contactRepository.GetContactsByReport(_floodReportSourceId, _cts.Token);
+        if (contacts.SelectMany(contact => contact.SubscribeRecords).Count(subscription => !subscription.IsRecordOwner) >= 2)
+        {
+            _messageStore.Add(_editContext.Field(nameof(_contactModel.ContactType)), "You can add up to two additional contacts.");
+            _editContext.NotifyValidationStateChanged();
+            return;
+        }
 
         // Manual FluentValidation - only runs on submit
         var validator = new ContactModelValidator();
@@ -160,41 +203,18 @@ public partial class Create(
                 IsRecordOwner = false,
             };
 
-            Guid? contactRecordId = null;
             var contactRecords = await contactRepository.GetContactsByReport(_floodReportSourceId, _cts.Token);
-            if (contactRecords.Count == 0)
+            var ownerContact = contactRecords.FirstOrDefault(contact =>
+                !string.IsNullOrWhiteSpace(_userId) &&
+                string.Equals(contact.ContactUserId, _userId, StringComparison.Ordinal) &&
+                contact.SubscribeRecords.Any(subscription => subscription.IsRecordOwner));
+            if (ownerContact is null)
             {
-                var result = await contactRepository.Create(_userId, _floodReportSourceId, _cts.Token);
-                (Guid? id, string? error) createOutcome = result switch
-                {
-                    ContactRecord contact => (contact.Id, null),
-                    ContactRecordAlreadyExists => (null, "Cannot create contact record for user, a record already exists."),
-                    FloodReportSourceNotFound => (null, "Cannot create contact record, no flood report found."),
-                    FloodReportSourceInvalidId => (null, "Cannot create contact record with empty flood report ID."),
-                };
-
-                if (createOutcome.error is not null)
-                {
-                    logger.LogWarning("{Failure}", createOutcome.error);
-                    _messageStore.Add(errorFieldIdentifier, createOutcome.error);
-                    _editContext.NotifyValidationStateChanged();
-                    return;
-                }
-
-                contactRecordId = createOutcome.id;
-            }
-            else
-            {
-                contactRecordId = contactRecords.FirstOrDefault()?.Id;
-            }
-
-            if (contactRecordId is null)
-            {
-                logger.LogError("Couldn't create a contact record.");
-                _messageStore.Add(errorFieldIdentifier, "Sorry, something went wrong");
-                _editContext.NotifyValidationStateChanged();
+                logger.LogWarning("Cannot add a contact to a report not owned by the current user.");
+                navigationManager.NavigateTo(GeneralPages.AccessDenied.Url);
                 return;
             }
+            var contactRecordId = ownerContact.Id;
 
             // Get authentication state
             var currentUserEmail = string.Empty;
@@ -203,7 +223,7 @@ public partial class Create(
                 var authState = await AuthenticationState;
                 currentUserEmail = authState.User.Email;
             }
-            var generatedSubscribeRecord = await subscribeRecordRepository.Create(contactRecordId.Value, subscribeRecordDto, currentUserEmail, userPresent: false, _cts.Token);
+            var generatedSubscribeRecord = await subscribeRecordRepository.Create(contactRecordId, subscribeRecordDto, currentUserEmail, userPresent: false, _cts.Token);
             if (!generatedSubscribeRecord.IsSuccess)
             {
                 foreach(var error in generatedSubscribeRecord.Errors)
@@ -215,46 +235,18 @@ public partial class Create(
                 return;
             }
 
-            // TODO: Why create a new subscribe record and then update the verification code immediately?
-
-            SubscribeRecord subscribeRecord = generatedSubscribeRecord.Value;
-            if (!subscribeRecord.IsEmailVerified && !subscribeRecord.IsRecordOwner)
+            _contactSaved = true;
+            SubscribeRecord subscription = generatedSubscribeRecord.Value;
+            if (!subscription.IsEmailVerified)
             {
-                var updateResult = await subscribeRecordRepository.UpdateVerificationCode(subscribeRecord, userPresent: false, _cts.Token);
-                if (!updateResult.IsSuccess)
-                {
-                    foreach (var error in updateResult.Errors)
-                    {
-                        logger.LogError("Error updating verification code: {ErrorMessage}", error);
-                    }
-                    navigationManager.NavigateTo(ContactPages.Summary.Url);
-                    return;
-                }
-
-                SubscribeRecord returnedSubscription = updateResult.Value;
-                if (returnedSubscription.VerificationExpiryUtc is not DateTimeOffset expiry)
-                {
-                    logger.LogError("Error sending email verification notification");
-                    navigationManager.NavigateTo(ContactPages.Summary.Url);
-                    return;
-                }
-
-                try
-                {
-                    logger.LogInformation("Sending email verification notification");
-                    // TODO: fix this, how do we create and send link emails?
-                    var sentNotification = await govNotifyEmailSender.SendEmailVerificationLinkNotification(
-                        returnedSubscription.EmailAddress,
-                        returnedSubscription.ContactName,
-                        "Unknown",
-                        "To fix",
-                        expiry
-                        );
-                }
-                catch (Exception ex)
-                {
-                    logger.LogError(ex, "Error sending email verification notification: {ErrorMessage}", ex.Message);
-                }
+                var expiry = subscription.VerificationExpiryUtc ?? throw new InvalidOperationException("The contact invitation has no expiry.");
+                var requester = (await AuthenticationState!).User.DisplayName;
+                await govNotifyEmailSender.SendEmailVerificationLinkNotification(
+                    subscription.EmailAddress,
+                    subscription.ContactName,
+                    requester,
+                    invitationService.CreateLink(subscription),
+                    expiry);
             }
         
             logger.LogInformation("Contact information created successfully for report {FloodReportSourceId}", _floodReportSourceId);
@@ -262,8 +254,10 @@ public partial class Create(
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "There was a problem creating contact information");
-            _messageStore.Add(errorFieldIdentifier, $"There was a problem creating the contact information. Please try again but if this issue happens again then please report a bug.");
+            logger.LogError(ex, "There was a problem saving the contact or sending its invitation. Contact saved: {ContactSaved}", _contactSaved);
+            _messageStore.Add(errorFieldIdentifier, _contactSaved
+                ? "The contact was saved, but the invitation could not be sent. Return to your contacts, cancel the invitation and add the contact again. Viewing the saved contact requires identity verification."
+                : "There was a problem creating the contact information. Please try again. If the problem continues, please report a bug.");
             _editContext.NotifyValidationStateChanged();
         }
     }

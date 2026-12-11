@@ -6,6 +6,7 @@ using FloodOnlineReportingTool.Public.Services;
 using GdsBlazorComponents;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
+using System.Security.Cryptography;
 
 namespace FloodOnlineReportingTool.Public.Components.Pages.FloodReport.Contacts.Subscribe;
 
@@ -14,7 +15,8 @@ public partial class Verify(
     ISubscribeRecordRepository subscribeRecordRepository,
     IGovNotifyEmailSender govNotifyEmailSender,
     SessionStateService scopedSessionStorage,
-    NavigationManager navigationManager
+    NavigationManager navigationManager,
+    SubscriptionInvitationService invitationService
 ) : IPageOrder, IAsyncDisposable
 {
     // Private Fields
@@ -26,6 +28,40 @@ public partial class Verify(
     private EditContext _editContext = default!;
     private ValidationMessageStore _messageStore = default!;
     private VerifyModel Model { get; set; } = default!;
+
+    [SupplyParameterFromQuery(Name = "invitation")]
+    public string? Invitation { get; set; }
+
+    private bool _invitationComplete;
+    private bool _invitationAccepted;
+    private string? _invitationError;
+
+    private async Task RespondToInvitationAsync(bool accept)
+    {
+        try
+        {
+            var (id, code) = invitationService.Read(Invitation!);
+            if (!await subscribeRecordRepository.RespondToInvitation(id, code, accept, _cts.Token))
+            {
+                logger.LogWarning("An invalid, expired or already used contact invitation was submitted.");
+                _invitationError = "This invitation is no longer valid. Ask the report owner to cancel it and add the contact again.";
+                return;
+            }
+
+            _invitationComplete = true;
+            _invitationAccepted = accept;
+        }
+        catch (CryptographicException)
+        {
+            logger.LogWarning("An invalid or expired contact invitation was submitted.");
+            _invitationError = "This invitation is no longer valid. Ask the report owner to cancel it and add the contact again.";
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Unable to save the contact invitation response.");
+            _invitationError = "We could not confirm your choice. Please reopen the invitation and try again. If the problem continues, contact support.";
+        }
+    }
 
     // Public Properties
     public string Title { get; set; } = SubscriptionPages.Verify.Title;
@@ -60,7 +96,7 @@ public partial class Verify(
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender)
+        if (firstRender && Invitation is null)
         {
             _verificationId = await scopedSessionStorage.GetVerificationId();
 

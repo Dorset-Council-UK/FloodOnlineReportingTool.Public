@@ -21,11 +21,11 @@
     <GdsFormGroup>
         <GdsLabel Text="Email address" />
         <GdsHint>
-            <div>We’ll only use this to send you a confirmation and for updates on your case.</div>
+            <div>Use the email address from your sign-in account. We’ll use it for updates on your case.</div>
             <div>Email addresses will be deleted within 6 months unless a further investigation is started.</div>
         </GdsHint>
         <GdsErrorMessage />
-        <GdsInputText @bind-Value="Model.EmailAddress" class="govuk-input" type="email" spellcheck="false" autocomplete="email" aria-describedby="EmailAddress-hint" />
+        <GdsInputText @bind-Value="Model.EmailAddress" class="govuk-input" type="email" spellcheck="false" autocomplete="email" aria-describedby="EmailAddress-hint" readonly />
     </GdsFormGroup>
 
     <GdsFormGroup>

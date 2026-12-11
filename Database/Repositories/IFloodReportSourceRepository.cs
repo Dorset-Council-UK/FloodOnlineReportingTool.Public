@@ -17,14 +17,19 @@ public interface IFloodReportSourceRepository
     Task<int> Count(string userId, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Check if the user is the record owner
+    /// </summary>
+    Task<bool> ReportOwnedByUser(string userId, string reference, CancellationToken ct);
+
+    /// <summary>
     /// Get all flood report sources, for the given user
     /// </summary>
     Task<IReadOnlyCollection<FloodReportSource>> ReportedByUser(string userId, CancellationToken ct);
 
     /// <summary>
-    /// Get a flood report source, for the given user
+    /// Get a flood report source owned by the given user.
     /// </summary>
-    Task<FloodReportSource?> ReportedByUser(string userId, Guid floodReportSourceId, CancellationToken ct);
+    Task<FloodReportSource?> GetOwnedByUser(string userId, string reference, CancellationToken ct);
 
     /// <summary>
     /// Get a flood report source, for the given user
@@ -36,6 +41,8 @@ public interface IFloodReportSourceRepository
     /// </summary>
     /// <returns>A result pattern with the updated flood report source contact records, or a list of errors.</returns>
     Task<Result<FloodReportSource>> EnableContactSubscriptionsForReport(Guid floodReportSourceId, CancellationToken ct);
+
+    Task<Result<FloodReportSource>> EnableOwnContactSubscriptionForReport(Guid floodReportSourceId, string userId, CancellationToken ct);
 
     /// <summary>
     /// Get all flood report sources, with simple overview information.

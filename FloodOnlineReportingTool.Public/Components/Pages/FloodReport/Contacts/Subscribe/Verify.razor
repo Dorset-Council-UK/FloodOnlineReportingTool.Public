@@ -6,6 +6,27 @@
 
 <GdsHeading Level="1">@Title</GdsHeading>
 
+@if (Invitation is not null)
+{
+    @if (_invitationComplete)
+    {
+        <p>@(_invitationAccepted ? "You have accepted notifications about this flood report." : "You have declined notifications. Your additional-contact details have been removed.")</p>
+    }
+    else if (_invitationError is not null)
+    {
+        <GdsWarning Text="@_invitationError" />
+    }
+    else
+    {
+        <p>Someone has nominated you to receive updates about their flood report. Accept only if you want to receive these notifications. This does not give you access to edit the report.</p>
+        <div class="govuk-button-group">
+            <GdsButton IsSubmit="false" PreventDoubleClick OnClick="() => RespondToInvitationAsync(true)" Text="Accept notifications" />
+            <GdsButton IsSubmit="false" PreventDoubleClick AdditionalCssClasses="govuk-button--secondary" OnClick="() => RespondToInvitationAsync(false)" Text="Decline and remove my details" />
+        </div>
+    }
+}
+else
+{
 <p>Please enter the <strong>6-digit verification code</strong> sent to your email address.</p>
 <p>The code is valid for 30 minutes.</p>
 
@@ -34,3 +55,4 @@
         </GdsInsetText>
     }
 </EditForm>
+}

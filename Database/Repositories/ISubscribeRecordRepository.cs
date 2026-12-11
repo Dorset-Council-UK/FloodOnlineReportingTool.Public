@@ -61,10 +61,10 @@ public interface ISubscribeRecordRepository
     Task<Result<SubscribeRecord>> Create(Guid contactRecordId, SubscribeRecordDto subscribeRecordDto, string? userEmail, bool userPresent, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Updates a subscription record
+    /// Updates a subscription record if its verification state has not changed since it was loaded.
     /// </summary>
     /// <returns>A result pattern with the updated subscribe record, or a list of errors.</returns>
-    Task<Result<SubscribeRecord>> Update(Guid subscribeRecordId, SubscribeRecordDto subscribeRecordDto, CancellationToken cancellationToken);
+    Task<Result<SubscribeRecord>> Update(SubscribeRecord originalRecord, SubscribeRecordDto subscribeRecordDto, string? verifiedOwnerEmail, CancellationToken cancellationToken);
 
     /// <summary>
     /// This updates the verification code and expiry on a subscription record
@@ -83,6 +83,16 @@ public interface ISubscribeRecordRepository
     /// </summary>
     /// <returns>A result pattern indicating success, or a list of errors.</returns>
     Task<DeleteResult<SubscribeRecord>> Delete(Guid subscribeRecordId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Cancels a pending additional-contact invitation and removes the contact.
+    /// </summary>
+    Task<bool> CancelInvitation(Guid subscribeRecordId, Guid contactRecordId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Accepts or declines an unexpired additional-contact invitation, consuming its verification code.
+    /// </summary>
+    Task<bool> RespondToInvitation(Guid subscribeRecordId, int verificationCode, bool accept, CancellationToken cancellationToken);
 
     /// <summary>
     /// Verifies a subscription record

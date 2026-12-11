@@ -108,6 +108,10 @@ else
     <GdsFormGroup>
         <GdsLabel Text="Email address" />
         <GdsHint>
+            @if (Contact.IsRecordOwner)
+            {
+                <div>Use the email address from your sign-in account.</div>
+            }
             <div>We’ll only use this to send you a confirmation and for updates on your case.</div>
             <div>Email addresses will be deleted within 6 months unless a further investigation is started.</div>
         </GdsHint>

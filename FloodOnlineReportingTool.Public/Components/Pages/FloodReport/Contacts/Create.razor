@@ -40,8 +40,11 @@ else
             <ContactInformation Contact="_contactModel" FloodReportSourceId="_floodReportSourceId" ContactTypes="ContactTypes" />
 
             <div class="govuk-button-group">
-                <GdsButton IsSubmit="true" PreventDoubleClick Text="Save" />
-                <a draggable="false" data-prevent-double-click="true" class="govuk-link govuk-link--no-visited-state" href="@ContactPages.Summary.Url">Cancel</a>
+                @if (!_contactSaved)
+                {
+                    <GdsButton IsSubmit="true" PreventDoubleClick Text="Save" />
+                }
+                <a draggable="false" data-prevent-double-click="true" class="govuk-link govuk-link--no-visited-state" href="@ContactPages.Summary.Url">Return to contacts</a>
             </div>
         </EditForm>
     }

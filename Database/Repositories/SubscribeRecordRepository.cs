@@ -3,6 +3,7 @@ using FloodOnlineReportingTool.Database.Models.Contact.Subscribe;
 using FloodOnlineReportingTool.Database.Models.ResultModels;
 using FloodOnlineReportingTool.Database.Services;
 using Microsoft.EntityFrameworkCore;
+using System.Data;
 using System.Security.Cryptography;
 
 namespace FloodOnlineReportingTool.Database.Repositories;
@@ -105,45 +106,66 @@ public class SubscribeRecordRepository(
 
     public async Task<Result<SubscribeRecord>> Create(Guid contactRecordId, SubscribeRecordDto subscribeRecordDto, string? userEmail, bool userPresent, CancellationToken cancellationToken)
     {
-        // Assumption, logged in users do not need to authenticate unless it is not their email address.
-        bool isEmailVerified = string.Equals(userEmail, subscribeRecordDto.EmailAddress, StringComparison.OrdinalIgnoreCase);
+        // Additional contacts must consent even when their address matches the report owner's.
+        bool isEmailVerified = subscribeRecordDto.IsRecordOwner && !string.IsNullOrWhiteSpace(userEmail) &&
+            string.Equals(userEmail, subscribeRecordDto.EmailAddress, StringComparison.OrdinalIgnoreCase);
 
-        await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
+        await using var strategyContext = await contextFactory.CreateDbContextAsync(cancellationToken);
+        var strategy = strategyContext.Database.CreateExecutionStrategy();
 
-        // Only allow 1 instance of each type of contact to be created
-        var contactTypeAlreadyExists = await context.ContactSubscribeRecords
-            .Where(sr => sr.ContactRecordId == contactRecordId && sr.ContactType == subscribeRecordDto.ContactType)
-            .AnyAsync(cancellationToken);
-        if (contactTypeAlreadyExists)
+        return await strategy.ExecuteAsync(async () =>
         {
-            return Result<SubscribeRecord>.Failure([$"A contact record of type {subscribeRecordDto.ContactType} already exists for the user"]);
-        }
+            await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
+            await using var transaction = subscribeRecordDto.IsRecordOwner
+                ? null
+                : await context.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
 
-        SubscribeRecord newSubscription = new()
-        {
-            ContactRecordId = contactRecordId,
-            ContactType = subscribeRecordDto.ContactType,
-            ContactName = subscribeRecordDto.ContactName,
-            EmailAddress = subscribeRecordDto.EmailAddress,
-            PhoneNumber = subscribeRecordDto.PhoneNumber,
-            IsEmailVerified = isEmailVerified,
-            IsSubscribed = false,
-            IsRecordOwner = subscribeRecordDto.IsRecordOwner,
-            CreatedUtc = DateTimeOffset.UtcNow,
-            VerificationCode = RandomNumberGenerator.GetInt32(100000, 1000000),
-            VerificationExpiryUtc = DateTimeOffset.UtcNow.AddMinutes(userPresent ? VerificationExpiryMinutesUserPresent : VerificationExpiryMinutesUserNotPresent),
-            RedactionDate = DateTimeOffset.UtcNow.AddMinutes(RedactionDelayMinutes),
-        };
+            if (!subscribeRecordDto.IsRecordOwner && await context.ContactSubscribeRecords
+                .CountAsync(record => record.ContactRecordId == contactRecordId && !record.IsRecordOwner, cancellationToken) >= 2)
+            {
+                return Result<SubscribeRecord>.Failure(["You can add up to two additional contacts."]);
+            }
 
-        context.ContactSubscribeRecords.Add(newSubscription);
-        await context.SaveChangesAsync(cancellationToken);
+            // Only allow 1 instance of each type of contact to be created
+            var contactTypeAlreadyExists = await context.ContactSubscribeRecords
+                .Where(sr => sr.ContactRecordId == contactRecordId && sr.ContactType == subscribeRecordDto.ContactType)
+                .AnyAsync(cancellationToken);
+            if (contactTypeAlreadyExists)
+            {
+                return Result<SubscribeRecord>.Failure([$"A contact record of type {subscribeRecordDto.ContactType} already exists for the user"]);
+            }
 
-        return Result<SubscribeRecord>.Success(newSubscription);
+            SubscribeRecord newSubscription = new()
+            {
+                ContactRecordId = contactRecordId,
+                ContactType = subscribeRecordDto.ContactType,
+                ContactName = subscribeRecordDto.ContactName,
+                EmailAddress = subscribeRecordDto.EmailAddress,
+                PhoneNumber = subscribeRecordDto.PhoneNumber,
+                IsEmailVerified = isEmailVerified,
+                IsSubscribed = false,
+                IsRecordOwner = subscribeRecordDto.IsRecordOwner,
+                CreatedUtc = DateTimeOffset.UtcNow,
+                VerificationCode = RandomNumberGenerator.GetInt32(100000, 1000000),
+                VerificationExpiryUtc = DateTimeOffset.UtcNow.AddMinutes(userPresent ? VerificationExpiryMinutesUserPresent : VerificationExpiryMinutesUserNotPresent),
+                RedactionDate = DateTimeOffset.UtcNow.AddMinutes(RedactionDelayMinutes),
+            };
+
+            context.ContactSubscribeRecords.Add(newSubscription);
+            await context.SaveChangesAsync(cancellationToken);
+            if (transaction is not null)
+            {
+                await transaction.CommitAsync(cancellationToken);
+            }
+
+            return Result<SubscribeRecord>.Success(newSubscription);
+        });
     }
 
-    public async Task<Result<SubscribeRecord>> Update(Guid subscribeRecordId, SubscribeRecordDto subscribeRecordDto, CancellationToken cancellationToken)
+    public async Task<Result<SubscribeRecord>> Update(SubscribeRecord originalRecord, SubscribeRecordDto subscribeRecordDto, string? verifiedOwnerEmail, CancellationToken cancellationToken)
     {
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
+        var subscribeRecordId = originalRecord.Id;
 
         var subscribeRecord = await context.ContactSubscribeRecords
             .AsNoTracking()
@@ -151,6 +173,21 @@ public class SubscribeRecordRepository(
         if (subscribeRecord is null)
         {
             return Result<SubscribeRecord>.Failure([$"Cannot update subscription record. No subscription record found for ID {subscribeRecordId}"]);
+        }
+
+        if (!subscribeRecord.IsRecordOwner && !subscribeRecord.IsEmailVerified)
+        {
+            return Result<SubscribeRecord>.Failure(["This contact cannot be changed while verification is pending. Cancel the invitation and add the contact again."]);
+        }
+
+        if (subscribeRecord.IsRecordOwner != originalRecord.IsRecordOwner ||
+            subscribeRecord.IsEmailVerified != originalRecord.IsEmailVerified ||
+            subscribeRecord.IsSubscribed != originalRecord.IsSubscribed ||
+            !string.Equals(subscribeRecord.EmailAddress, originalRecord.EmailAddress, StringComparison.Ordinal) ||
+            subscribeRecord.VerificationCode != originalRecord.VerificationCode ||
+            subscribeRecord.VerificationExpiryUtc != originalRecord.VerificationExpiryUtc)
+        {
+            return Result<SubscribeRecord>.Failure(["The contact changed while it was being edited. Return to the contacts page and try again."]);
         }
 
         var contactTypeAlreadyExists = await context.ContactSubscribeRecords
@@ -163,18 +200,42 @@ public class SubscribeRecordRepository(
 
         // Determine if the email has changed; if it has, we need to reset the verified status
         bool emailChanged = !string.Equals(subscribeRecord.EmailAddress, subscribeRecordDto.EmailAddress, StringComparison.OrdinalIgnoreCase);
-        var isEmailVerified = !emailChanged && subscribeRecord.IsEmailVerified;
+        var isEmailVerified = (!emailChanged && subscribeRecord.IsEmailVerified) ||
+            (subscribeRecord.IsRecordOwner && !string.IsNullOrWhiteSpace(verifiedOwnerEmail) &&
+             string.Equals(verifiedOwnerEmail, subscribeRecordDto.EmailAddress, StringComparison.OrdinalIgnoreCase));
 
-        subscribeRecord.IsRecordOwner = subscribeRecordDto.IsRecordOwner;
+        bool needsInvitation = emailChanged && !subscribeRecord.IsRecordOwner;
+        int? verificationCode = needsInvitation ? RandomNumberGenerator.GetInt32(100000, 1000000) : subscribeRecord.VerificationCode;
+        DateTimeOffset? verificationExpiry = needsInvitation ? DateTimeOffset.UtcNow.AddMinutes(VerificationExpiryMinutesUserNotPresent) : subscribeRecord.VerificationExpiryUtc;
+        bool isSubscribed = needsInvitation ? false : subscribeRecord.IsSubscribed;
+
+        var affected = await context.ContactSubscribeRecords
+            .Where(sr => sr.Id == subscribeRecordId && sr.IsRecordOwner == subscribeRecord.IsRecordOwner &&
+                sr.IsEmailVerified == subscribeRecord.IsEmailVerified && sr.EmailAddress == subscribeRecord.EmailAddress &&
+                sr.IsSubscribed == subscribeRecord.IsSubscribed && sr.VerificationCode == subscribeRecord.VerificationCode &&
+                sr.VerificationExpiryUtc == subscribeRecord.VerificationExpiryUtc)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(sr => sr.ContactType, subscribeRecordDto.ContactType)
+                .SetProperty(sr => sr.IsEmailVerified, isEmailVerified)
+                .SetProperty(sr => sr.EmailAddress, subscribeRecordDto.EmailAddress)
+                .SetProperty(sr => sr.ContactName, subscribeRecordDto.ContactName)
+                .SetProperty(sr => sr.PhoneNumber, subscribeRecordDto.PhoneNumber)
+                .SetProperty(sr => sr.IsSubscribed, isSubscribed)
+                .SetProperty(sr => sr.VerificationCode, verificationCode)
+                .SetProperty(sr => sr.VerificationExpiryUtc, verificationExpiry), cancellationToken);
+        if (affected != 1)
+        {
+            return Result<SubscribeRecord>.Failure(["The contact changed while it was being saved. Return to the contacts page and try again."]);
+        }
+
         subscribeRecord.ContactType = subscribeRecordDto.ContactType;
         subscribeRecord.IsEmailVerified = isEmailVerified;
         subscribeRecord.EmailAddress = subscribeRecordDto.EmailAddress;
         subscribeRecord.ContactName = subscribeRecordDto.ContactName;
         subscribeRecord.PhoneNumber = subscribeRecordDto.PhoneNumber;
-
-        context.ContactSubscribeRecords.Update(subscribeRecord);
-        await context.SaveChangesAsync(cancellationToken);
-
+        subscribeRecord.IsSubscribed = isSubscribed;
+        subscribeRecord.VerificationCode = verificationCode;
+        subscribeRecord.VerificationExpiryUtc = verificationExpiry;
         return Result<SubscribeRecord>.Success(subscribeRecord);
     }
 
@@ -182,12 +243,21 @@ public class SubscribeRecordRepository(
     {
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
 
-        subscriptionRecord.VerificationCode = RandomNumberGenerator.GetInt32(100000, 1000000);
-        subscriptionRecord.VerificationExpiryUtc = DateTimeOffset.UtcNow.AddMinutes(userPresent ? VerificationExpiryMinutesUserPresent : VerificationExpiryMinutesUserNotPresent);
+        int code = RandomNumberGenerator.GetInt32(100000, 1000000);
+        var expiry = DateTimeOffset.UtcNow.AddMinutes(userPresent ? VerificationExpiryMinutesUserPresent : VerificationExpiryMinutesUserNotPresent);
+        var affected = await context.ContactSubscribeRecords
+            .Where(sr => sr.Id == subscriptionRecord.Id && sr.IsRecordOwner && !sr.IsEmailVerified &&
+                sr.VerificationCode == subscriptionRecord.VerificationCode && sr.EmailAddress == subscriptionRecord.EmailAddress)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(sr => sr.VerificationCode, code)
+                .SetProperty(sr => sr.VerificationExpiryUtc, expiry), cancellationToken);
+        if (affected != 1)
+        {
+            return Result<SubscribeRecord>.Failure(["Verification cannot be resent for this contact."]);
+        }
 
-        context.ContactSubscribeRecords.Update(subscriptionRecord);
-        await context.SaveChangesAsync(cancellationToken);
-
+        subscriptionRecord.VerificationCode = code;
+        subscriptionRecord.VerificationExpiryUtc = expiry;
         return Result<SubscribeRecord>.Success(subscriptionRecord);
     }
 
@@ -195,17 +265,20 @@ public class SubscribeRecordRepository(
     {
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
 
-        var subscribeRecord = await context.ContactSubscribeRecords
+        var affected = await context.ContactSubscribeRecords
+            .Where(sr => sr.Id == subscribeRecordId && (sr.IsRecordOwner || (sr.IsEmailVerified && sr.VerificationCode == null)))
+            .ExecuteUpdateAsync(setters => setters.SetProperty(sr => sr.IsEmailVerified, isEmailVerified), cancellationToken);
+        if (affected != 1)
+        {
+            return Result<SubscribeRecord>.Failure([$"Cannot update verification status for subscription {subscribeRecordId} while verification is pending or the contact is missing."]);
+        }
+
+        var subscribeRecord = await context.ContactSubscribeRecords.AsNoTracking()
             .FirstOrDefaultAsync(sr => sr.Id == subscribeRecordId, cancellationToken);
         if (subscribeRecord is null)
         {
-            return Result<SubscribeRecord>.Failure([$"Cannot update subscription record. No subscription record found for ID {subscribeRecordId}"]);
+            return Result<SubscribeRecord>.Failure([$"Subscription {subscribeRecordId} was deleted after its verification status was updated."]);
         }
-
-        subscribeRecord.IsEmailVerified = isEmailVerified;
-        
-        await context.SaveChangesAsync(cancellationToken);
-
         return Result<SubscribeRecord>.Success(subscribeRecord);
     }
 
@@ -226,6 +299,34 @@ public class SubscribeRecordRepository(
     }
 
 
+    public async Task<bool> CancelInvitation(Guid subscribeRecordId, Guid contactRecordId, CancellationToken cancellationToken)
+    {
+        await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
+        var affected = await context.ContactSubscribeRecords
+            .Where(subscription => subscription.Id == subscribeRecordId && subscription.ContactRecordId == contactRecordId &&
+                !subscription.IsRecordOwner && !subscription.IsEmailVerified)
+            .ExecuteDeleteAsync(cancellationToken);
+        return affected == 1;
+    }
+
+    public async Task<bool> RespondToInvitation(Guid subscribeRecordId, int verificationCode, bool accept, CancellationToken cancellationToken)
+    {
+        await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
+        var pending = context.ContactSubscribeRecords.Where(subscription => subscription.Id == subscribeRecordId &&
+            !subscription.IsRecordOwner && !subscription.IsEmailVerified &&
+            subscription.VerificationCode == verificationCode && subscription.VerificationExpiryUtc > DateTimeOffset.UtcNow);
+
+        var affected = accept
+            ? await pending.ExecuteUpdateAsync(setters => setters
+                .SetProperty(subscription => subscription.IsEmailVerified, true)
+                .SetProperty(subscription => subscription.IsSubscribed, true)
+                .SetProperty(subscription => subscription.VerificationCode, (int?)null)
+                .SetProperty(subscription => subscription.VerificationExpiryUtc, (DateTimeOffset?)null), cancellationToken)
+            : await pending.ExecuteDeleteAsync(cancellationToken);
+
+        return affected == 1;
+    }
+
     public async Task<bool> Verify(Guid subscribeRecordId, int verificationCode, CancellationToken cancellationToken)
     {
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
@@ -236,7 +337,7 @@ public class SubscribeRecordRepository(
             return false;
         }
 
-        if (subscribeRecord.VerificationCode == verificationCode && subscribeRecord.VerificationExpiryUtc > DateTimeOffset.UtcNow)
+        if (subscribeRecord.IsRecordOwner && subscribeRecord.VerificationCode == verificationCode && subscribeRecord.VerificationExpiryUtc > DateTimeOffset.UtcNow)
         {
             // Mark as verified
             subscribeRecord.IsEmailVerified = true;
