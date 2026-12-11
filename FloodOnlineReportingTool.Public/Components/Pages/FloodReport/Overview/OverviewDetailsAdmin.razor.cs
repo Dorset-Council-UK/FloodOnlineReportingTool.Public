@@ -20,9 +20,6 @@ public partial class OverviewDetailsAdmin(
     public Task<AuthenticationState>? AuthenticationState { get; set; }
 
     [Parameter]
-    public Guid? FloodReportSourceId { get; set; }
-
-    [Parameter]
     public string? FloodReportSourceReference { get; set; }
 
     private readonly CancellationTokenSource _cts = new();
@@ -60,18 +57,9 @@ public partial class OverviewDetailsAdmin(
                 var adminPolicyCheck = await authorizationService.AuthorizeAsync(authState.User, PolicyNames.Admin);
                 var hasAdminPolicy = adminPolicyCheck.Succeeded;
 
-                if (hasAdminPolicy)
+                if (hasAdminPolicy && !string.IsNullOrWhiteSpace(FloodReportSourceReference))
                 {
-                    if (FloodReportSourceId is not null)
-                    {
-                        // Can we get the flood report source by ID
-                        _floodReportSource = await floodReportSourceRepository.GetById(FloodReportSourceId.Value, _cts.Token);
-                    }
-                    else if (!string.IsNullOrWhiteSpace(FloodReportSourceReference))
-                    {
-                        // Can we get the flood report source by reference
-                        _floodReportSource = await floodReportSourceRepository.GetByReference(FloodReportSourceReference, _cts.Token);
-                    }
+                    _floodReportSource = await floodReportSourceRepository.GetByReference(FloodReportSourceReference, _cts.Token);
 
                     if (_floodReportSource is not null)
                     {

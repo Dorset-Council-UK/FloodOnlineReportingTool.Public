@@ -1,6 +1,5 @@
 ﻿@using FloodOnlineReportingTool.Contracts.Shared
 @using FloodOnlineReportingTool.Database.Models.Eligibility
-@using FloodOnlineReportingTool.Public.Authentication
 @using Microsoft.AspNetCore.Components.Authorization
 
 @if (!_initialised)
@@ -10,8 +9,7 @@
 }
 
 <GdsGridRow class="govuk-grid-row">
-    <AuthorizeView >
-        @* <AuthorizeView Policy="@PolicyNames.Reader"> *@
+    <AuthorizeView>
         <NotAuthorized>
             <GdsGridColumn Width="GdsGridColumnWidth.Full">
                 <GdsWarning Text="You need to sign in to view and manage your flood reports." />

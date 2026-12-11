@@ -1,5 +1,4 @@
-﻿@page "/floodreport/overview/details/{FloodReportSourceId:guid?}"
-@page "/floodreport/overview/details/{FloodReportSourceReference?}"
+﻿@page "/floodreport/overview/details/{FloodReportSourceReference?}"
 
 @using FloodOnlineReportingTool.Public.Authentication
 @using Microsoft.AspNetCore.Components.Authorization
@@ -11,42 +10,45 @@
 
 <GdsHeading Level="1">@FloodReportPages.Details.Title</GdsHeading>
 
-@if (FloodReportSourceId is null && string.IsNullOrWhiteSpace(FloodReportSourceReference))
+@if (string.IsNullOrWhiteSpace(FloodReportSourceReference))
 {
-    <GdsWarning Text="A flood report ID or reference is needed to view the details." />
+    <GdsWarning Text="A flood report reference is needed to view the details." />
 }
 else
 {
-    <AuthorizeView Roles="@RoleNames.Admin" Context="adminContext">
-        <Authorized>
-            @if (!MfaAccess.HasMfa(adminContext.User))
-            {
-                <p><a class="govuk-link" href="@MfaAccess.StepUpUrl(NavigationManager)" @onclick="() => MfaAccess.RequestStepUp(NavigationManager)" @onclick:preventDefault="true">Verify your identity to access this report as an administrator</a></p>
-            }
-        </Authorized>
-    </AuthorizeView>
-    <AuthorizeView Policy="@PolicyNames.Admin">
-        <Authorized>
-            <OverviewDetailsAdmin FloodReportSourceId="@FloodReportSourceId" FloodReportSourceReference="@FloodReportSourceReference" />
-        </Authorized>
-        <NotAuthorized>
-            @* <AuthorizeView Policy="@PolicyNames.Reader" Context="userContext"> *@
-            <AuthorizeView Context="userContext">
-                <Authorized>
-                    <OverviewDetailsUser FloodReportSourceId="@FloodReportSourceId" FloodReportSourceReference="@FloodReportSourceReference" />
-                </Authorized>
-                <NotAuthorized>
-                    <OverviewDetailsAnonymous />
-                </NotAuthorized>
-            </AuthorizeView>
-        </NotAuthorized>
-    </AuthorizeView>
-}
-
-@code {
-    [Parameter]
-    public Guid? FloodReportSourceId { get; set; }
-
-    [Parameter]
-    public string? FloodReportSourceReference { get; set; }
+    @if (!_authReady)
+    {
+        <p>Loading...</p>
+    }
+    else
+    {
+        <AuthorizeView>
+            <Authorized>
+                @if (_userOwnsReport)
+                {
+                    <OverviewDetailsUser @key="FloodReportSourceReference"
+                                         FloodReportSourceReference="@FloodReportSourceReference" />
+                }
+                else if (_needsMfa)
+                {
+                    <p>
+                        <a class="govuk-link" href="@MfaAccess.StepUpUrl(NavigationManager)"
+                           @onclick="() => MfaAccess.RequestStepUp(NavigationManager)"
+                           @onclick:preventDefault="true">
+                            Verify your identity to access reports you don't own
+                        </a>
+                    </p>
+                }
+                else
+                {
+                    <OverviewDetailsAdmin @key="FloodReportSourceReference"
+                                          FloodReportSourceReference="@FloodReportSourceReference" />
+                }
+            </Authorized>
+            <NotAuthorized>
+                <OverviewDetailsAnonymous @key="FloodReportSourceReference"
+                                          FloodReportSourceReference="@FloodReportSourceReference" />
+            </NotAuthorized>
+        </AuthorizeView>
+    }
 }

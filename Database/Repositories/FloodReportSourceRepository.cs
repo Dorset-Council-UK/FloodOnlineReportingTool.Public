@@ -38,6 +38,17 @@ public class FloodReportSourceRepository(
             .CountAsync(cancellationToken);
     }
 
+    public async Task<bool> ReportOwnedByUser(string userId, string reference, CancellationToken ct)
+    {
+        await using var context = await contextFactory.CreateDbContextAsync(ct);
+
+        return await OwnedByUser(context.FloodReportSources, userId, reference).AnyAsync(ct);
+    }
+
+    private static IQueryable<FloodReportSource> OwnedByUser(IQueryable<FloodReportSource> reports, string userId, string reference) =>
+        reports.Where(report => report.Reference == reference && report.ContactRecords.Any(contact =>
+            contact.ContactUserId == userId && contact.SubscribeRecords.Any(subscription => subscription.IsRecordOwner)));
+
     public async Task<IReadOnlyCollection<FloodReportSource>> ReportedByUser(string userId, CancellationToken ct)
     {
         await using var context = await contextFactory.CreateDbContextAsync(ct);
@@ -56,17 +67,13 @@ public class FloodReportSourceRepository(
             .ToListAsync(ct);
     }
 
-    public async Task<FloodReportSource?> ReportedByUser(string userId, Guid floodReportSourceId, CancellationToken ct)
+    public async Task<FloodReportSource?> GetOwnedByUser(string userId, string reference, CancellationToken ct)
     {
         await using var context = await contextFactory.CreateDbContextAsync(ct);
 
-        // EligibilityCheck and Investigation auto include
-        return await context.ContactRecords
+        return await OwnedByUser(context.FloodReportSources, userId, reference)
             .AsNoTracking()
             .AsSplitQuery()
-            .Where(cr => cr.ContactUserId == userId)
-            .SelectMany(cr => cr.FloodReportSources)
-            .Where(frs => frs.Id == floodReportSourceId)
             .Include(frs => frs.ContactRecords)
             .Include(frs => frs.EligibilityCheck)
             .Include(frs => frs.Investigation)
