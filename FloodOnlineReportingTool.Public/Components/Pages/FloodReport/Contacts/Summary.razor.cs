@@ -8,9 +8,11 @@ using FloodOnlineReportingTool.Public.Models.FloodReport.Contact.Subscribe;
 using FloodOnlineReportingTool.Public.Models.Order;
 using FloodOnlineReportingTool.Public.Services;
 using GdsBlazorComponents;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Forms;
+using Microsoft.JSInterop;
 using System.Security.Claims;
 
 namespace FloodOnlineReportingTool.Public.Components.Pages.FloodReport.Contacts;
@@ -22,12 +24,16 @@ public partial class Summary(
     ISubscribeRecordRepository subscribeRecordRepository,
     NavigationManager navigationManager,
     SessionStateService scopedSessionStorage,
+    IAuthorizationService authorizationService,
+    IJSRuntime jsRuntime,
     IGovNotifyEmailSender govNotifyEmailSender
 ) : IPageOrder, IAsyncDisposable
 {
     private readonly CancellationTokenSource _cts = new();
     private Guid _floodReportSourceId = Guid.Empty;
     private bool _isLoading = true;
+    private bool _isAdminView;
+    private string? _invitationError;
     private ContactModel? _reportOwnerContact;
     private IReadOnlyCollection<ContactModel> _contactModels = [];
     private int _numberOfUnusedRecordTypes;
@@ -112,6 +118,19 @@ public partial class Summary(
         var reportOwnerSubscribeRecord = allContactRecords
             .SelectMany(contact => contact.SubscribeRecords.Where(subscription => SubscriptionAccess.IsOwnContact(user, contact, subscription)))
             .FirstOrDefault();
+        _isAdminView = false;
+        if (reportOwnerSubscribeRecord is null &&
+            (await authorizationService.AuthorizeAsync(user, PolicyNames.Admin)).Succeeded &&
+            (await authorizationService.AuthorizeAsync(user, PolicyNames.PersonalData)).Succeeded)
+        {
+            _isAdminView = true;
+            _reportOwnerContact = allContactRecords.SelectMany(contact => contact.SubscribeRecords)
+                .FirstOrDefault(subscription => subscription.IsRecordOwner)?.ToContactModel();
+            _contactModels = [.. allContactRecords.SelectMany(contact => contact.SubscribeRecords)
+                .Where(subscription => !subscription.IsRecordOwner).Select(subscription => subscription.ToContactModel())];
+            return;
+        }
+
         _reportOwnerContact = reportOwnerSubscribeRecord?.ToContactModel();
 
         if (_reportOwnerContact is null)
@@ -146,6 +165,41 @@ public partial class Summary(
         _contactModels = MfaAccess.HasMfa(user)
             ? [.. additionalContacts.Select(subscription => subscription.ToContactModel())]
             : [];
+    }
+
+    private async Task CancelInvitationAsync(ContactModel contact)
+    {
+        _invitationError = null;
+        var user = AuthenticationState is null ? null : (await AuthenticationState).User;
+        if (!MfaAccess.HasMfa(user) || contact.Id is not Guid subscriptionId)
+        {
+            logger.LogWarning("User is not permitted to cancel this invitation.");
+            navigationManager.NavigateTo(GeneralPages.AccessDenied.Url);
+            return;
+        }
+
+        var contacts = await contactRepository.GetContactsByReport(_floodReportSourceId, _cts.Token);
+        var owner = contacts.FirstOrDefault(record => record.SubscribeRecords.Any(subscription =>
+            SubscriptionAccess.IsOwnContact(user, record, subscription)) &&
+            record.SubscribeRecords.Any(subscription => subscription.Id == subscriptionId && !subscription.IsRecordOwner));
+        if (owner is null)
+        {
+            logger.LogWarning("User attempted to cancel an invitation for a report they do not own.");
+            navigationManager.NavigateTo(GeneralPages.AccessDenied.Url);
+            return;
+        }
+
+        if (!await jsRuntime.InvokeAsync<bool>("confirm", _cts.Token, "Cancel this invitation and delete the contact?"))
+        {
+            return;
+        }
+
+        if (!await subscribeRecordRepository.CancelInvitation(subscriptionId, owner.Id, _cts.Token))
+        {
+            logger.LogWarning("Invitation {SubscriptionId} could not be cancelled because it is no longer pending.", subscriptionId);
+            _invitationError = "The invitation could not be cancelled because it is no longer pending. The contact list has been refreshed.";
+        }
+        await LoadContactData();
     }
 
     private async Task OnSubmit()

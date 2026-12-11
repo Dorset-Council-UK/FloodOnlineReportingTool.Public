@@ -96,29 +96,25 @@ public class FloodReportSourceRepository(
     {
         await using var context = await contextFactory.CreateDbContextAsync(ct);
 
+        await context.ContactSubscribeRecords
+            .Where(subscription => subscription.ContactRecord != null &&
+                subscription.ContactRecord.FloodReportSources.Any(report => report.Id == floodReportSourceId) &&
+                (subscription.IsRecordOwner || subscription.IsEmailVerified) && !subscription.IsSubscribed)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(subscription => subscription.IsSubscribed, true), ct);
+
         var floodReportSource = await context.FloodReportSources
+            .AsNoTracking()
             .Include(frs => frs.ContactRecords)
                 .ThenInclude(cr => cr.SubscribeRecords)
             .Include(frs => frs.EligibilityCheck)
             .FirstOrDefaultAsync(frs => frs.Id == floodReportSourceId, ct);
 
-        if (floodReportSource == null)
+        if (floodReportSource is null)
         {
             logger.LogInformation("Flood report source with ID {FloodReportSourceId} not found", floodReportSourceId);
             return Result<FloodReportSource>.Failure(["Flood report not found."]);
         }
-        foreach(var contactRecord in floodReportSource.ContactRecords)
-        {
-            foreach (var subscriptionRecord in contactRecord.SubscribeRecords)
-            {
-                if (subscriptionRecord.IsRecordOwner || subscriptionRecord.IsEmailVerified)
-                {
-                    subscriptionRecord.IsSubscribed = true;
-                }
-            }
-        }
 
-        await context.SaveChangesAsync(ct);
         return Result<FloodReportSource>.Success(floodReportSource);
     }
 

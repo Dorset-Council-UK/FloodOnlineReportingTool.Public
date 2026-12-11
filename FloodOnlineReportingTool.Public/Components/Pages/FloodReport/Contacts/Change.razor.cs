@@ -193,6 +193,13 @@ public partial class Change(
             return false;
         }
 
+        if (!target.IsRecordOwner && !target.IsEmailVerified)
+        {
+            logger.LogInformation("An additional contact awaiting verification cannot be edited.");
+            navigationManager.NavigateTo(ContactPages.Summary.Url);
+            return false;
+        }
+
         return true;
     }
 
@@ -296,14 +303,14 @@ public partial class Change(
                 IsRecordOwner = _subscribeModel!.IsRecordOwner,
             };
             var verifiedOwnerEmail = _subscribeModel.IsRecordOwner ? (await AuthenticationState!).User.Email : null;
-            var updateResult = await subscribeRecordRepository.Update(subscribeRecordId: ContactId!.Value, subscribeRecordDto, verifiedOwnerEmail, _cts.Token);
+            var updateResult = await subscribeRecordRepository.Update(_subscribeModel, subscribeRecordDto, verifiedOwnerEmail, _cts.Token);
             if (!updateResult.IsSuccess)
             {
                 foreach (var error in updateResult.Errors)
                 {
-                    logger.LogError("Failed to update subscription record ID: {SubscriptionId} Error: {Error}", ContactId.Value, error);
+                    logger.LogWarning("Failed to update subscription record ID: {SubscriptionId} Error: {Error}", ContactId, error);
                 }
-                _messageStore.Add(_editContext.Field(nameof(_contactModel.ContactType)), "There was a problem updating the subscription information. Please try again but if this issue persists then please report a bug.");
+                _messageStore.Add(_editContext.Field(nameof(_contactModel.ContactType)), "The contact could not be updated. Return to the contacts page to check its current status and try again.");
                 _editContext.NotifyValidationStateChanged();
                 return;
             }
@@ -325,7 +332,7 @@ public partial class Change(
         {
             logger.LogError(ex, "Error saving the subscription or sending its invitation. Contact saved: {ContactSaved}", contactSaved);
             _messageStore.Add(_editContext.Field(nameof(_contactModel.ContactType)), contactSaved
-                ? "Your changes were saved, but the invitation could not be sent. Select Save to try sending it again."
+                ? "Your changes were saved, but the invitation could not be sent. Return to your contacts, cancel the invitation and add the contact again."
                 : "There was a problem updating the subscription information. Please try again. If the problem continues, please report a bug.");
             _editContext.NotifyValidationStateChanged();
         }
@@ -333,20 +340,13 @@ public partial class Change(
 
     private async Task SendEmailVerificationAsync(SubscribeRecord subscription)
     {
-        var updatedResult = await subscribeRecordRepository.UpdateVerificationCode(subscription, userPresent: false, _cts.Token);
-        if (!updatedResult.IsSuccess)
-        {
-            throw new InvalidOperationException($"Failed to update verification code for subscription {subscription.Id}.");
-        }
-
-        SubscribeRecord returnedSubscription = updatedResult.Value;
-        var expiry = returnedSubscription.VerificationExpiryUtc ?? throw new InvalidOperationException("The contact invitation has no expiry.");
+        var expiry = subscription.VerificationExpiryUtc ?? throw new InvalidOperationException("The contact invitation has no expiry.");
 
         await govNotifyEmailSender.SendEmailVerificationLinkNotification(
-            returnedSubscription.EmailAddress,
-            returnedSubscription.ContactName,
+            subscription.EmailAddress,
+            subscription.ContactName,
             requesterName: (await AuthenticationState!).User.DisplayName,
-            verificationLink: invitationService.CreateLink(returnedSubscription),
+            verificationLink: invitationService.CreateLink(subscription),
             expiry
         );
     }

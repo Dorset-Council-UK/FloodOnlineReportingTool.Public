@@ -44,7 +44,7 @@ public partial class Verify(
             if (!await subscribeRecordRepository.RespondToInvitation(id, code, accept, _cts.Token))
             {
                 logger.LogWarning("An invalid, expired or already used contact invitation was submitted.");
-                _invitationError = "This invitation is no longer valid. Ask the report owner to send a new invitation.";
+                _invitationError = "This invitation is no longer valid. Ask the report owner to cancel it and add the contact again.";
                 return;
             }
 
@@ -54,7 +54,7 @@ public partial class Verify(
         catch (CryptographicException)
         {
             logger.LogWarning("An invalid or expired contact invitation was submitted.");
-            _invitationError = "This invitation is no longer valid. Ask the report owner to send a new invitation.";
+            _invitationError = "This invitation is no longer valid. Ask the report owner to cancel it and add the contact again.";
         }
         catch (Exception ex)
         {

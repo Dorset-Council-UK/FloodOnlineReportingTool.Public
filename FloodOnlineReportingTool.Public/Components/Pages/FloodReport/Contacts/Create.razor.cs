@@ -256,7 +256,7 @@ public partial class Create(
         {
             logger.LogError(ex, "There was a problem saving the contact or sending its invitation. Contact saved: {ContactSaved}", _contactSaved);
             _messageStore.Add(errorFieldIdentifier, _contactSaved
-                ? "The contact was saved, but the invitation could not be sent. Return to your contacts and choose Change to send a new invitation. Viewing the saved contact requires identity verification."
+                ? "The contact was saved, but the invitation could not be sent. Return to your contacts, cancel the invitation and add the contact again. Viewing the saved contact requires identity verification."
                 : "There was a problem creating the contact information. Please try again. If the problem continues, please report a bug.");
             _editContext.NotifyValidationStateChanged();
         }

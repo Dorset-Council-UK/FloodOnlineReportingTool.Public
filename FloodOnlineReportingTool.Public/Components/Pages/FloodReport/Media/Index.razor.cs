@@ -25,6 +25,7 @@ public partial class Index(
     IBlobStorageService blobStorageService,
     IMediaItemRepository mediaItemRepository,
     IContactRecordRepository contactRepository,
+    IAuthorizationService authorizationService,
     SessionStateService sessionStorage
 ) : IAsyncDisposable
 {
@@ -130,6 +131,11 @@ public partial class Index(
         if (user?.Identity?.IsAuthenticated != true || string.IsNullOrWhiteSpace(user.UserId) || FloodReportSourceId == Guid.Empty)
         {
             return false;
+        }
+
+        if ((await authorizationService.AuthorizeAsync(user, PolicyNames.Admin)).Succeeded)
+        {
+            return true;
         }
 
         var contacts = await contactRepository.GetContactsByReport(FloodReportSourceId, _cts.Token);
@@ -283,6 +289,10 @@ public partial class Index(
         var encodedBlobName = Uri.EscapeDataString(mediaItem.BlobName);
         return $"api/media/{FloodReportSourceId}?blobName={encodedBlobName}";
     }
+
+    private static string GetDownloadFileName(Models.FloodReport.Create.MediaItem mediaItem) =>
+        Path.HasExtension(mediaItem.Name) ? mediaItem.Name : $"{mediaItem.Name}{Path.GetExtension(mediaItem.BlobName)}";
+
     private string GetMediaItemThumbnailUrl(Models.FloodReport.Create.MediaItem mediaItem)
     {
         var encodedBlobName = Uri.EscapeDataString(GetThumbnailFromBlobName(mediaItem.BlobName));

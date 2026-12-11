@@ -11,6 +11,39 @@
 
 <GdsHeading Level="1" Size="GdsSize.Large">@Title</GdsHeading>
 
+@if (_isLoading)
+{
+    <GdsSpinner Show="true" ShowMessage="true" />
+}
+else if (_isAdminView)
+{
+    <p>Contact details for this report are read-only.</p>
+    @if (_reportOwnerContact is null && _contactModels.Count == 0)
+    {
+        <p>There are no contacts for this report.</p>
+    }
+    else
+    {
+        @foreach (var contact in (_reportOwnerContact is null ? _contactModels : new[] { _reportOwnerContact }.Concat(_contactModels)))
+        {
+            <div class="govuk-summary-card">
+                <div class="govuk-summary-card__title-wrapper">
+                    <h2 class="govuk-summary-card__title">@contact.ContactType?.LabelText()</h2>
+                </div>
+                <div class="govuk-summary-card__content">
+                    <dl class="govuk-summary-list">
+                        <div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">Display name</dt><dd class="govuk-summary-list__value">@(contact.ContactName ?? "Not given")</dd></div>
+                        <div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">Email address</dt><dd class="govuk-summary-list__value">@(contact.EmailAddress ?? "Not given")</dd></div>
+                        <div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">Phone number</dt><dd class="govuk-summary-list__value">@(contact.PhoneNumber ?? "Not given")</dd></div>
+                        <div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">Email verification</dt><dd class="govuk-summary-list__value">@(contact.IsEmailVerified ? "Verified" : "Not verified")</dd></div>
+                    </dl>
+                </div>
+            </div>
+        }
+    }
+}
+else
+{
 <p>
     By confirming your subscription, you agree to receive updates about your report.
     Emails will be sent to your nominated address and will include an option to unsubscribe.
@@ -25,7 +58,10 @@
     <FluentValidationValidator />
     <GdsErrorSummary />
 
-    <GdsSpinner Show="_isLoading" ShowMessage="true" />
+    @if (_invitationError is not null)
+    {
+        <p class="govuk-error-message">@_invitationError</p>
+    }
 
     @if (!_isLoading)
     {
@@ -120,7 +156,10 @@
                                 </dd>
                                 <dd class="govuk-summary-list__value"></dd>
                                 <dd class="govuk-summary-list__actions">
-                                    <a draggable="false" data-prevent-double-click="true" href="@(ContactPages.Change.Url)/@contact.Id" class="govuk-link">Change<span class="govuk-visually-hidden"> display name</span></a>
+                                    @if (contact.IsEmailVerified)
+                                    {
+                                        <a draggable="false" data-prevent-double-click="true" href="@(ContactPages.Change.Url)/@contact.Id" class="govuk-link">Change<span class="govuk-visually-hidden"> display name</span></a>
+                                    }
                                 </dd>
                             </div>
                             <div class="govuk-summary-list__row">
@@ -136,7 +175,10 @@
                                     </strong>
                                 </dd>
                                 <dd class="govuk-summary-list__actions">
+                                    @if (contact.IsEmailVerified)
+                                    {
                                         <a draggable="false" data-prevent-double-click="true" href="@(ContactPages.Change.Url)/@contact.Id" class="govuk-link">Change<span class="govuk-visually-hidden"> email address</span></a>
+                                    }
                                 </dd>
                             </div>
                             <div class="govuk-summary-list__row">
@@ -148,10 +190,18 @@
                                 </dd>
                                 <dd class="govuk-summary-list__value"></dd>
                                 <dd class="govuk-summary-list__actions">
+                                    @if (contact.IsEmailVerified)
+                                    {
                                         <a draggable="false" data-prevent-double-click="true" href="@(ContactPages.Change.Url)/@contact.Id" class="govuk-link">Change<span class="govuk-visually-hidden"> phone number</span></a>
+                                    }
                                 </dd>
                             </div>
                         </dl>
+                        @if (!contact.IsEmailVerified)
+                        {
+                            <p>This contact cannot be changed while verification is pending. You can cancel the invitation and delete the contact.</p>
+                            <GdsButton IsSubmit="false" AdditionalCssClasses="govuk-button--warning" OnClick="() => CancelInvitationAsync(contact)" Text="Cancel invitation and delete contact" />
+                        }
                       </div>
                     </div>
                 }
@@ -191,5 +241,6 @@
         <GdsButton IsSubmit="true" PreventDoubleClick Text="Subscribe and email" />
     }
 </EditForm>
+}
 
 

@@ -195,15 +195,18 @@ Configure authentication context `c1` and an associated Conditional Access polic
 | Submit an initial flood report | Anonymous access |
 | Return to an owned report; create or edit own contact; add, rename or delete own report media | Signed-in owner; no application MFA step-up |
 | Invite up to two additional contacts | Signed-in owner; recipient consent, no application MFA step-up |
-| View or change saved additional-contact details | Signed-in owner with `c1` |
+| View or change saved additional-contact details | Signed-in owner with `c1`; pending invitations cannot be edited |
+| Cancel a pending invitation and delete the additional contact | Signed-in owner with `c1` |
 | Delete own contact when that would also delete additional contacts | Signed-in owner with `c1` |
+| View other reports' contact details | Admin role, `c1`, and personal-data role; read-only |
+| Manage media for other reports | Admin role and `c1` |
 | Administrative access to other reports or administrative test functions | Admin role and `c1` |
 
 Without MFA the contacts summary exposes only an additional-contact count, not their saved details. The step-up challenge requests `c1`, rejects switching to a different account and checks the returned `acrs` claim. Missing context leads to access denied rather than a challenge loop. Ownership checks remain in place independently of MFA. The precise sensitivity categories and retention/legal requirements remain subject to data-protection review.
 
-Additional contacts receive a protected invitation valid for three days. Opening the link does not change anything or disclose report/contact details. **Accept** verifies and subscribes the recipient; **Decline** removes their subscription details. The database consumes the invitation once, rejects expired/replayed responses and invalidates the old invitation when the address changes or a new invitation is sent. Numeric verification is reserved for the legacy owner flow and cannot bypass recipient consent. An invitation does not give report access.
+Additional contacts receive a protected invitation valid for three days. Opening the link does not change anything or disclose report/contact details. **Accept** verifies and subscribes the recipient; **Decline** removes their subscription details. The database consumes the invitation once and rejects expired or replayed responses. An unverified additional contact cannot be edited, including after expiry; an MFA-verified owner can cancel the invitation and delete the contact, then add them again. Changing a verified additional contact's email creates a new invitation. Numeric verification is reserved for the legacy owner flow and cannot bypass recipient consent. An invitation does not give report access.
 
-Configure the invitation email template to explain the accept/decline choice and expiry, using the existing `VerifyLink` placeholder. Sending failures are logged and surfaced; a saved contact is not presented as an unsaved contact. To resend, the owner opens **Change** on the saved additional contact (requiring MFA) and saves again. Persist and share ASP.NET Core Data Protection keys across application instances and deployments so links remain usable until expiry. Do not log invitation tokens. Invitation expiry is not a promise of automatic deletion; this change does not alter retention jobs.
+Configure the invitation email template to explain the accept/decline choice and expiry, using the existing `VerifyLink` placeholder. Sending failures are logged and surfaced; a saved contact is not presented as an unsaved contact. If an invitation cannot be sent, the owner can cancel it and add the contact again. Persist and share ASP.NET Core Data Protection keys across application instances and deployments so links remain usable until expiry. Do not log invitation tokens. Invitation expiry is not a promise of automatic deletion; this change does not alter retention jobs.
 
 Example messaging secrets file:
 ```json

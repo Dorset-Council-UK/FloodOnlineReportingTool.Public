@@ -1,5 +1,7 @@
 ﻿using FloodOnlineReportingTool.Database.Repositories;
+using FloodOnlineReportingTool.Public.Authentication;
 using FloodOnlineReportingTool.Public.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http.HttpResults;
 using System.Security.Claims;
 
@@ -12,6 +14,8 @@ internal static class MediaEndpoints
         string blobName,
         ClaimsPrincipal user,
         IFloodReportSourceRepository floodReportSourceRepository,
+        IMediaItemRepository mediaItemRepository,
+        IAuthorizationService authorizationService,
         IBlobStorageService blobStorageService,
         CancellationToken cancellationToken)
     {
@@ -21,17 +25,28 @@ internal static class MediaEndpoints
             return TypedResults.Unauthorized();
         }
 
-        var floodReportSourceExists = await floodReportSourceRepository.Exists(userId, floodReportSourceId, cancellationToken);
-        if (!floodReportSourceExists)
-        {
-            return TypedResults.NotFound();
-        }
-
         if (string.IsNullOrWhiteSpace(blobName))
         {
             return TypedResults.NotFound();
         }
+
         var decodedBlobName = Uri.UnescapeDataString(blobName);
+        var floodReportSourceExists = await floodReportSourceRepository.Exists(userId, floodReportSourceId, cancellationToken);
+        if (!floodReportSourceExists)
+        {
+            if (!(await authorizationService.AuthorizeAsync(user, PolicyNames.Admin)).Succeeded)
+            {
+                return TypedResults.NotFound();
+            }
+
+            var mediaItems = await mediaItemRepository.GetByReport(floodReportSourceId, cancellationToken);
+            if (!mediaItems.Any(item => string.Equals(item.BlobName, decodedBlobName, StringComparison.Ordinal) ||
+                string.Equals($"{item.BlobName}.thumbnail.jpg", decodedBlobName, StringComparison.Ordinal)))
+            {
+                return TypedResults.NotFound();
+            }
+        }
+
         var result = await blobStorageService.OpenReadAsync(decodedBlobName, cancellationToken);
         if (result is null)
         {
