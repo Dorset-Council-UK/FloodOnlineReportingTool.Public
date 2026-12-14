@@ -1,6 +1,7 @@
 ﻿using FloodOnlineReportingTool.Contracts;
 using FloodOnlineReportingTool.Contracts.Shared;
 using FloodOnlineReportingTool.Database.DbContexts;
+using FloodOnlineReportingTool.Database.Models.Contact.Subscribe;
 using FloodOnlineReportingTool.Database.Models.Eligibility;
 using FloodOnlineReportingTool.Database.Models.Flood;
 using FloodOnlineReportingTool.Database.Models.Messaging;
@@ -433,17 +434,18 @@ public class FloodReportSourceRepository(
         context.Update(floodReportSource);
         await context.SaveChangesAsync(ct);
 
-        // TODO : Add a message to the outbox for this update, so that the email can be sent to the user when the status changes
-        //if (// if flood status is action needed)
-        //{
-        //    await govNotifyEmailSender.SendInvestigationRequestNotification(
-        //        floodReportSource.Reference,
-        //        // display_name
-        //        // email address
-        //        floodReportSource.Id,
-        //        floodReportSource.CreatedUtc
-        //    );
-        //}
+        // TODO - send email notification to the user to request a full investigation if the
+        // status is set to "Action needed"   
+        if (statusId == /* action needed status id */)
+        {
+            await govNotifyEmailSender.SendInvestigationRequestNotification(
+                floodReportSource.Reference,
+                // display name
+                // email address
+                floodReportSource.Id,
+                floodReportSource.CreatedUtc
+            );
+        }
 
         logger.LogInformation("Updated flood report source for reference {Reference}", reference);
         return Result<FloodReportSource?>.Success(floodReportSource);
