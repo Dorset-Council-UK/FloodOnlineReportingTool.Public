@@ -1,6 +1,5 @@
 using FloodOnlineReportingTool.Database.Models.Contact;
 using FloodOnlineReportingTool.Database.Models.Contact.Subscribe;
-using FloodOnlineReportingTool.Database.Models.Results;
 using FloodOnlineReportingTool.Database.Repositories;
 using FloodOnlineReportingTool.Database.Services;
 using FloodOnlineReportingTool.Public.Models.FloodReport.Contact.Subscribe;
@@ -19,21 +18,11 @@ public partial class Index(
     ILogger<Index> logger,
     IContactRecordRepository contactRepository,
     ISubscribeRecordRepository subscribeRecordRepository,
-    IGovNotifyEmailSender govNotifyEmailSender,
     NavigationManager navigationManager,
     SessionStateService scopedSessionStorage
 ) : IPageOrder, IAsyncDisposable
 {
     // Parameters
-    [SupplyParameterFromQuery]
-    private bool Me { get; set; }
-
-    [SupplyParameterFromQuery]
-    private bool Owns { get; set; }
-
-    [SupplyParameterFromQuery]
-    private bool FromSummary { get; set; }
-
     [CascadingParameter]
     public Task<AuthenticationState>? AuthenticationState { get; set; }
 
@@ -42,6 +31,7 @@ public partial class Index(
     // Private Fields
     private readonly CancellationTokenSource _cts = new();
     private string? _userID;
+    private string _userEmail = string.Empty;
     private bool _isLoading = true;
     private EditContext _editContext = default!;
     private ValidationMessageStore _messageStore = default!;
@@ -67,247 +57,263 @@ public partial class Index(
         GC.SuppressFinalize(this);
     }
 
-    protected override async Task OnInitializedAsync()
+    protected override void OnInitialized()
     {
         // Setup model and edit context
-        if (Model == null)
-        {
-            Model = new()
-            {
-                ContactRecord = new(),
-            };
-            _editContext = new(Model);
-            _editContext.SetFieldCssClassProvider(new GdsFieldCssClassProvider());
-            _messageStore = new(_editContext);
-        }
-
-        // Check if user is authenticated
-        if (AuthenticationState is not null)
-        {
-            var authState = await AuthenticationState;
-            _userID = authState.User.UserId;
-        }
+        Model ??= new();
+        _editContext = new(Model);
+        _editContext.SetFieldCssClassProvider(new GdsFieldCssClassProvider());
+        _messageStore = new(_editContext);
     }
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
+    protected override async Task OnParametersSetAsync()
     {
-        if (firstRender)
+        _isLoading = true;
+
+        // Check if user is authenticated
+        var user = AuthenticationState is null ? null : (await AuthenticationState).User;
+        _userID = user?.IsAuthenticated == true ? user.UserId : null;
+        _userEmail = user?.IsAuthenticated == true ? user.Email : string.Empty;
+        if (string.IsNullOrWhiteSpace(_userID) || string.IsNullOrWhiteSpace(_userEmail))
         {
-            if (Me)
+            logger.LogWarning("Subscription setup requires an authenticated user with an email address.");
+            navigationManager.NavigateTo(GeneralPages.AccessDenied.Url);
+            return;
+        }
+
+        var report = await GetAuthorizedReportAsync();
+        if (report is null)
+        {
+            return;
+        }
+
+        if (await TryUseExistingOwnerSubscriptionAsync(report.Value.Id, report.Value.Contacts, _userID))
+        {
+            return;
+        }
+
+        PrefillContactDetails(user!.DisplayName);
+        _isLoading = false;
+    }
+
+    private async Task<bool> TryUseExistingOwnerSubscriptionAsync(
+        Guid reportId, IReadOnlyCollection<ContactRecord> reportContacts, string userId)
+    {
+        // Check if this user already has a contact record
+        var contactRecord = reportContacts.FirstOrDefault();
+        SubscribeRecord? recordOwner;
+        if (contactRecord is not null)
+        {
+            recordOwner = contactRecord.SubscribeRecords.FirstOrDefault(subscription => subscription.IsRecordOwner);
+        }
+        else
+        {
+            contactRecord = await contactRepository.Get(userId, _cts.Token);
+            recordOwner = contactRecord is null ? null : (await subscribeRecordRepository.GetAll(contactRecord.Id, _cts.Token))
+                .FirstOrDefault(subscription => subscription.IsRecordOwner);
+        }
+
+        if (contactRecord is null || recordOwner is null)
+        {
+            return false;
+        }
+
+        // Connect to the existing record and skip the subscription setup steps
+        if (!reportContacts.Any(contact => contact.Id == contactRecord.Id))
+        {
+            var result = await contactRepository.LinkContactByReport(reportId, contactRecord.Id, _cts.Token);
+            if (result is not ContactRecord)
             {
-                if (string.IsNullOrEmpty(_userID))
-                {
-                    // Can't proceed if not authenticated
-                    navigationManager.NavigateTo(ContactPages.Summary.Url);
-                    return;
-                }
-
-                // Get authentication state
-                var currentUserEmail = string.Empty;
-                var currentUserDisplayName = string.Empty;
-                if (AuthenticationState is not null)
-                {
-                    var authState = await AuthenticationState;
-                    currentUserEmail = authState.User.Email;
-                    currentUserDisplayName = authState.User.DisplayName;
-                }
-
-                // Check if this user already has a contact record
-                var contactRecord = await contactRepository.Get(_userID, _cts.Token);
-                if (contactRecord != null)
-                {
-                    // Connect to the existing record and skip the subscription setup steps
-                    var floodReportSourceId = await scopedSessionStorage.GetFloodReportSourceId();
-
-                    var result = await contactRepository.LinkContactByReport(floodReportSourceId, contactRecord.Id, _cts.Token);
-                    string? errorMessage = result switch
-                    {
-                        ContactRecord => null,
-                        ContactRecordNotFound => "Could not link contact record to flood report, the contact record was not found",
-                        FloodReportSourceNotFound => "Could not link contact record to flood report, the flood report was not found",
-                    };
-                    if (errorMessage is not null)
-                    {
-                        _messageStore.Add(_editContext.Field(nameof(Model.ContactRecord)), errorMessage);
-                        _editContext.NotifyValidationStateChanged();
-                        return;
-                    }
-
-                    var recordOwner = await subscribeRecordRepository.GetReportOwnerContactByReport(floodReportSourceId, _cts.Token);
-                    if (recordOwner == null)
-                    {
-                        // Can't proceed if not authenticated
-                        navigationManager.NavigateTo(ContactPages.Summary.Url);
-                        return;
-                    }
-
-                    // Store session info
-                    await scopedSessionStorage.SaveVerificationId(recordOwner.Id);
-
-                    // Proceed to summary
-                    var nextPageUrl = ContactPages.Summary.Url;
-                    navigationManager.NavigateTo(nextPageUrl);
-                    return;
-                }
-
-                // Pre-fill email if known
-                if (string.IsNullOrWhiteSpace(Model.ContactName))
-                {
-                    Model.ContactName = currentUserDisplayName;
-                }
-
-                if (string.IsNullOrWhiteSpace(Model.EmailAddress))
-                {
-                    Model.EmailAddress = currentUserEmail;
-                }
-
-                // Notify EditContext of changes
-                if (!string.IsNullOrWhiteSpace(Model.ContactName))
-                {
-                    _editContext.NotifyFieldChanged(_editContext.Field(nameof(Model.ContactName)));
-                }
-                if (!string.IsNullOrWhiteSpace(Model.EmailAddress))
-                {
-                    _editContext.NotifyFieldChanged(_editContext.Field(nameof(Model.EmailAddress)));
-                }
+                logger.LogWarning("Could not link contact record to flood report: {Result}", result);
+                ShowSaveError();
+                _isLoading = false;
+                return true;
             }
+        }
 
-            _isLoading = false;
-            StateHasChanged();
+        await scopedSessionStorage.SaveVerificationId(recordOwner.Id);
+        navigationManager.NavigateTo(ContactPages.Summary.Url);
+        return true;
+    }
+
+    private void PrefillContactDetails(string displayName)
+    {
+        // Pre-fill email if known
+        if (string.IsNullOrWhiteSpace(Model.ContactName))
+        {
+            Model.ContactName = displayName;
+        }
+
+        if (string.IsNullOrWhiteSpace(Model.EmailAddress))
+        {
+            Model.EmailAddress = _userEmail;
+        }
+
+        // Notify EditContext of changes
+        if (!string.IsNullOrWhiteSpace(Model.ContactName))
+        {
+            _editContext.NotifyFieldChanged(_editContext.Field(nameof(Model.ContactName)));
+        }
+        if (!string.IsNullOrWhiteSpace(Model.EmailAddress))
+        {
+            _editContext.NotifyFieldChanged(_editContext.Field(nameof(Model.EmailAddress)));
         }
     }
 
     private async Task OnSubmit()
     {
-        _messageStore.Clear();
-
-        // Manual FluentValidation - only runs on submit
-        var validator = new IndexValidator();
-        var validationResult = await validator.ValidateAsync(Model, _cts.Token);
-
-        if (!validationResult.IsValid)
+        if (_isLoading)
         {
-            // Add FluentValidation errors to EditContext
-            foreach (var error in validationResult.Errors)
-            {
-                var fieldIdentifier = _editContext.Field(error.PropertyName);
-                _messageStore.Add(fieldIdentifier, error.ErrorMessage);
-            }
-
-            _editContext.NotifyValidationStateChanged();
-            StateHasChanged();
             return;
         }
 
-        // Error handling back into the Razor. Use validation message store or ErrorBoundary
+        _messageStore.Clear();
 
+        if (string.IsNullOrWhiteSpace(_userID) || string.IsNullOrWhiteSpace(_userEmail) ||
+            !string.Equals(Model.EmailAddress, _userEmail, StringComparison.OrdinalIgnoreCase))
+        {
+            logger.LogWarning("Owner subscription must use the authenticated user's email address.");
+            _messageStore.Add(_editContext.Field(nameof(Model.EmailAddress)), "Use the email address from your sign-in account.");
+            _editContext.NotifyValidationStateChanged();
+            return;
+        }
+
+        if (!await ValidateSubmissionAsync())
+        {
+            return;
+        }
+
+        var report = await GetAuthorizedReportAsync();
+        if (report is null)
+        {
+            return;
+        }
+
+        var recordOwner = await GetOrCreateOwnerSubscriptionAsync(report.Value.Id, report.Value.Contacts, _userID);
+        if (recordOwner is null)
+        {
+            return;
+        }
+
+        await scopedSessionStorage.SaveVerificationId(recordOwner.Id);
+        navigationManager.NavigateTo(ContactPages.Summary.Url);
+    }
+
+    private async Task<bool> ValidateSubmissionAsync()
+    {
+        // Manual FluentValidation - only runs on submit
+        var validator = new IndexValidator();
+        var validationResult = await validator.ValidateAsync(Model, _cts.Token);
+        if (validationResult.IsValid)
+        {
+            return true;
+        }
+
+        // Add FluentValidation errors to EditContext
+        foreach (var error in validationResult.Errors)
+        {
+            _messageStore.Add(_editContext.Field(error.PropertyName), error.ErrorMessage);
+        }
+
+        _editContext.NotifyValidationStateChanged();
+        return false;
+    }
+
+    private async Task<SubscribeRecord?> GetOrCreateOwnerSubscriptionAsync(
+        Guid reportId, IReadOnlyCollection<ContactRecord> reportContacts, string userId)
+    {
         // Generate a contact record
-        var floodReportSourceId = await scopedSessionStorage.GetFloodReportSourceId();
+        var contactRecord = reportContacts.FirstOrDefault();
+        SubscribeRecord? recordOwner = contactRecord?.SubscribeRecords.FirstOrDefault(subscription => subscription.IsRecordOwner);
+        if (contactRecord is null)
+        {
+            contactRecord = await contactRepository.Get(userId, _cts.Token);
+            if (contactRecord is null)
+            {
+                var result = await contactRepository.Create(userId, reportId, _cts.Token);
+                if (result is not ContactRecord created)
+                {
+                    logger.LogWarning("Could not create an owner contact: {Result}", result);
+                    ShowSaveError();
+                    return null;
+                }
+                contactRecord = created;
+            }
+            else
+            {
+                var result = await contactRepository.LinkContactByReport(reportId, contactRecord.Id, _cts.Token);
+                if (result is not ContactRecord)
+                {
+                    logger.LogWarning("Could not link contact record to flood report: {Result}", result);
+                    ShowSaveError();
+                    return null;
+                }
+
+                recordOwner = (await subscribeRecordRepository.GetAll(contactRecord.Id, _cts.Token))
+                    .FirstOrDefault(subscription => subscription.IsRecordOwner);
+            }
+        }
+
+        return recordOwner ?? await CreateOwnerSubscriptionAsync(contactRecord.Id);
+    }
+
+    private async Task<SubscribeRecord?> CreateOwnerSubscriptionAsync(Guid contactRecordId)
+    {
         SubscribeRecordDto subscribeRecordDto = new()
         {
             ContactType = Model.ContactType,
             ContactName = Model.ContactName,
-            EmailAddress = Model.EmailAddress,
-            IsRecordOwner = Owns,
+            EmailAddress = _userEmail,
+            IsRecordOwner = true,
         };
 
-        Guid? contactRecordId;
-        var errorFieldIdentifier = _editContext.Field(nameof(Model.ErrorMessage));
-        var contactRecords = await contactRepository.GetContactsByReport(floodReportSourceId, _cts.Token);
-        if (contactRecords.Count == 0)
+        var result = await subscribeRecordRepository.Create(contactRecordId, subscribeRecordDto, _userEmail, userPresent: true, _cts.Token);
+        if (!result.IsSuccess)
         {
-            var result = await contactRepository.Create(_userID, floodReportSourceId, _cts.Token);
-            (Guid? id, string? error) createOutcome = result switch
+            foreach (var error in result.Errors)
             {
-                ContactRecord contact => (contact.Id, null),
-                ContactRecordAlreadyExists => (null, "Cannot create contact record for user, a record already exists."),
-                FloodReportSourceNotFound => (null, "Cannot create contact record, no flood report found."),
-                FloodReportSourceInvalidId => (null, "Cannot create contact record with empty flood report ID."),
-            };
-            if (createOutcome.error is not null)
-            {
-                logger.LogWarning("Couldn't create a subscription record: {ErrorMessage}", createOutcome.error);
-                _messageStore.Add(errorFieldIdentifier, "Sorry, something went wrong");
-                _editContext.NotifyValidationStateChanged();
-                return;
+                logger.LogWarning("Could not create the owner subscription: {ErrorMessage}", error);
             }
-            contactRecordId = createOutcome.id;
+            ShowSaveError();
+            return null;
         }
-        else
+
+        if (!result.Value.IsEmailVerified)
         {
-            contactRecordId = contactRecords.FirstOrDefault()?.Id;
+            logger.LogError("The authenticated owner's email was not marked as verified.");
+            ShowSaveError();
+            return null;
         }
 
-        if (contactRecordId is null)
+        return result.Value;
+    }
+
+    private async Task<(Guid Id, IReadOnlyCollection<ContactRecord> Contacts)?> GetAuthorizedReportAsync()
+    {
+        var reportId = await scopedSessionStorage.GetFloodReportSourceId();
+        if (reportId == Guid.Empty)
         {
-            logger.LogError("Couldn't create a contact record.");
-            _messageStore.Add(errorFieldIdentifier, "Sorry, something went wrong");
-            _editContext.NotifyValidationStateChanged();
-            return;
+            logger.LogWarning("Subscription setup requires a flood report in the current session.");
+            navigationManager.NavigateTo(GeneralPages.AccessDenied.Url);
+            return null;
         }
 
-        // Get authentication state
-        var currentUserEmail = string.Empty;
-        if (AuthenticationState is not null)
+        var contacts = await contactRepository.GetContactsByReport(reportId, _cts.Token);
+        if (contacts.Any(contact => !string.Equals(contact.ContactUserId, _userID, StringComparison.Ordinal)))
         {
-            var authState = await AuthenticationState;
-            currentUserEmail = authState.User.Email;
+            logger.LogWarning("User attempted to set up a subscription for a report owned by another user.");
+            navigationManager.NavigateTo(GeneralPages.AccessDenied.Url);
+            return null;
         }
 
-        var createSubscribeRecord = await subscribeRecordRepository.Create(contactRecordId.Value, subscribeRecordDto, currentUserEmail, userPresent: true, _cts.Token);
-        if (!createSubscribeRecord.IsSuccess)
-        {
-            logger.LogWarning("Created subscription record not returned.");
-            _messageStore.Add(errorFieldIdentifier, "Sorry, something went wrong");
-            _editContext.NotifyValidationStateChanged();
-            return;
-        }
+        return (reportId, contacts);
+    }
 
-        SubscribeRecord returnedSubscription = createSubscribeRecord.Value;
-        if (returnedSubscription.VerificationExpiryUtc is not DateTimeOffset expiry)
-        {
-            logger.LogWarning("Subscription record verification expiry is not valid.");
-            _messageStore.Add(errorFieldIdentifier, "Sorry, something went wrong");
-            _editContext.NotifyValidationStateChanged();
-            return;
-        }
-
-        // Success
-        // We are past the point of no return - all errors from here need to be passed to the next page
-        // Use try catch and pass errors via query string or session storage if needed
-
-        // Store session info
-        await scopedSessionStorage.SaveVerificationId(returnedSubscription.Id);
-
-        if (returnedSubscription.IsEmailVerified)
-        {
-            // Send them onwards
-            var nextPageUrl = ContactPages.Summary.Url;
-            navigationManager.NavigateTo(nextPageUrl);
-        }
-        else
-        {
-            // send confirmation email
-            try
-            {
-                logger.LogInformation("Sending email verification notification");
-                var sentNotification = await govNotifyEmailSender.SendEmailVerificationNotification(
-                    returnedSubscription.EmailAddress,
-                    returnedSubscription.ContactName,
-                    returnedSubscription.VerificationCode,
-                    expiry
-                );
-            }
-            catch (Exception ex)
-            {
-                logger.LogError(ex, "Error sending email verification notification: {ErrorMessage}", ex.Message);
-            }
-
-            // Send them onwards
-            var nextPage = FromSummary ? ContactPages.Summary : SubscriptionPages.Verify;
-            // TODO: pass that the email sending failed if emailSent is false
-            navigationManager.NavigateTo(nextPage.Url);
-        }
+    // Error handling back into the Razor. Use validation message store or ErrorBoundary
+    private void ShowSaveError()
+    {
+        _messageStore.Add(_editContext.Field(nameof(Model.ErrorMessage)), "Sorry, something went wrong");
+        _editContext.NotifyValidationStateChanged();
     }
 
 }

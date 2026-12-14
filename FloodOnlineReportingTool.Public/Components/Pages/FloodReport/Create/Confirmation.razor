@@ -27,151 +27,32 @@ else
         <GdsContainer>
             <GdsGridRow>
                 <GdsGridColumn Width="GdsGridColumnWidth.TwoThirds">
-                    <GdsHeading Level="2">Stage 1 - Report and check</GdsHeading>
+                    <GdsHeading Level="2">Register your report</GdsHeading>
+                    <p>
+                        The information you have provided is factual information about the property affected only. 
+                        If you want to be able to edit the record and get updates you need to tell us who you are now. 
+                    </p>
                     <ul class="govuk-task-list">
-                        <li class="govuk-task-list__item govuk-task-list__item--with-link">
-                            <div class="govuk-task-list__name-and-hint">
-                                <div aria-describedby="report-and-check-1-status">
-                                    Report and check next steps
-                                </div>
-                                <div id="report-and-check-1-hint" class="govuk-task-list__hint">
-                                    Your report will now be visible to the appropriate organisations and they will act on them according to thier policies.
-                                </div>
-                            </div>
-                            <div class="govuk-task-list__status" id="report-and-check-1-status">
-                                Completed
-                            </div>
-                        </li>
-                    </ul>
-                </GdsGridColumn>
-            </GdsGridRow>
-
-            <GdsGridRow>
-                <GdsGridColumn Width="GdsGridColumnWidth.TwoThirds">
-                    <GdsHeading Level="2">Stage 2 - Managing your report</GdsHeading>
-
-                    <ul class="govuk-task-list">
-                        @if ((_isAuthenticated && _isReader) || _isContactOwner)
+                        @if (!_isAuthenticated && _isSessionOwner)
                         {
-                            <li class="govuk-task-list__item govuk-task-list__item--with-link" aria-describedby="report-and-check-2-contacts">
+                            <li class="govuk-task-list__item govuk-task-list__item--with-link">
                                 <div class="govuk-task-list__name-and-hint">
-                                    Configuring subscriptions and methods for getting updates.
+                                    Already got an account? <a href="@RegisterLoginUrl" @onclick="() => OnRegisterLoginClickedAsync(RegisterLoginUrl)" @onclick:preventDefault="true" class="govuk-link govuk-task-list__link govuk-link--no-visited-state">Sign in here</a>
                                 </div>
-                                <div class="govuk-task-list__status" id="report-and-check-2-contacts">
-                                    Completed
+                            </li>
+                            <li class="govuk-task-list__item govuk-task-list__item--with-link" aria-describedby="email-registration-hint">
+                                <div class="govuk-task-list__name-and-hint">
+                                    <a href="@EmailRegistrationUrl" @onclick="() => OnRegisterLoginClickedAsync(EmailRegistrationUrl)" @onclick:preventDefault="true" class="govuk-link govuk-task-list__link govuk-link--no-visited-state">Use a verified email address</a>
+                                    <div id="email-registration-hint" class="govuk-task-list__hint">Receive a one-time passcode by email. You do not need to create a password.</div>
+                                </div>
+                            </li>
+                            <li class="govuk-task-list__item govuk-task-list__item--with-link" aria-describedby="social-registration-hint">
+                                <div class="govuk-task-list__name-and-hint">
+                                    <a href="@RegisterLoginUrl" @onclick="() => OnRegisterLoginClickedAsync(RegisterLoginUrl)" @onclick:preventDefault="true" class="govuk-link govuk-task-list__link govuk-link--no-visited-state">Create an account using a social provider</a>
+                                    <div id="social-registration-hint" class="govuk-task-list__hint">For example, Google or Apple, where available.</div>
                                 </div>
                             </li>
                         }
-
-                        @if ((_isAuthenticated && _isReader))
-                        {
-                            <li class="govuk-task-list__item govuk-task-list__item--with-link" aria-describedby="report-and-check-2-contacts">
-                                <div class="govuk-task-list__name-and-hint">
-                                    <a href="@($"{SubscriptionPages.Home.Url}?Me=true&Owns=true")" class="govuk-link govuk-task-list__link govuk-link--no-visited-state">Subscribe for updates and enable editing.</a>
-                                </div>
-                                <div class="govuk-task-list__status">
-                                    <strong class="govuk-tag govuk-tag--blue" id="report-and-check-2-contacts">
-                                        Incomplete
-                                    </strong>
-                                </div>
-                            </li>
-                            @if (_floodReportSourceId != Guid.Empty)
-                            {
-                                <li class="govuk-task-list__item govuk-task-list__item--with-link" aria-describedby="add-media-not-logged-in">
-                                    <div class="govuk-task-list__name-and-hint">
-
-                                        <GdsLink Href="@($"{MediaPages.Home.Url}/{_floodReportSourceId}?back_url=confirmation")" NoVisitedState AdditionalCssClasses="govuk-task-list__link">Add photos or videos to your report</GdsLink>
-                                        <div id="add-media-not-logged-in-login-hint" class="govuk-task-list__hint">
-                                            You can provide up to 10 photos, videos or documents to support your report.
-                                        </div>
-                                    </div>
-                                    <div class="govuk-task-list__status">
-                                        <strong class="govuk-tag govuk-tag--@(_mediaItemsCount == 0 ? "blue" : "green")" id="add-media-not-logged-in">
-                                            @(_mediaItemsCount == 0 ? "Incomplete" : "Complete")
-                                        </strong>
-                                    </div>
-                                </li>
-                            }
-                        }
-
-                        @if (_isSessionOwner)
-                        {
-                            <li class="govuk-task-list__item govuk-task-list__item--with-link" aria-describedby="report-and-check-2-contacts">
-                                <div class="govuk-task-list__name-and-hint">
-
-                                    <a href="@RegisterLoginUrl" @onclick="OnRegisterLoginClickedAsync" @onclick:preventDefault="true" class="govuk-link govuk-task-list__link govuk-link--no-visited-state">Register/Login</a> to manage your report
-                                    <div id="report-and-check-2-contacts-login-hint" class="govuk-task-list__hint">
-                                        You will be allowed to login and manage your notifications and reports on this website.
-                                    </div>
-                                </div>
-                                <div class="govuk-task-list__status">
-                                    <strong class="govuk-tag govuk-tag--blue" id="report-and-check-2-contacts">
-                                        Incomplete
-                                    </strong>
-                                </div>
-                            </li>
-                            <li class="govuk-task-list__item govuk-task-list__item--with-link" aria-describedby="report-and-check-2-contacts">
-                                <div class="govuk-task-list__name-and-hint">
-                                    Alternatively, <a href="@($"{SubscriptionPages.Home.Url}?Owns=true")" class="govuk-link govuk-task-list__link govuk-link--no-visited-state">Subscribe</a> for updates only.
-                                    <div id="report-and-check-2-contacts-subscription-hint" class="govuk-task-list__hint">
-                                        You can't update your report but may be contacted with updates or further information.
-                                    </div>
-                                </div>
-                                <div class="govuk-task-list__status">
-                                    <strong class="govuk-tag govuk-tag--blue" id="report-and-check-2-contacts">
-                                        Incomplete
-                                    </strong>
-                                </div>
-                            </li>
-                            @if (_floodReportSourceId != Guid.Empty)
-                            {
-                                <li class="govuk-task-list__item govuk-task-list__item--with-link" aria-describedby="add-media-not-logged-in">
-                                    <div class="govuk-task-list__name-and-hint">
-
-                                        <GdsLink Href="@($"{AccountPages.SignIn.Url}?redirectUri={Uri.EscapeDataString(MediaPages.Home.Url + "/" + _floodReportSourceId.ToString())}")" NoVisitedState AdditionalCssClasses="govuk-task-list__link">Register/Login</GdsLink> to add photos or videos to your report
-                                        <div id="add-media-not-logged-in-login-hint" class="govuk-task-list__hint">
-                                            You need to register for an account to provide photos for your report. This will also allow you to manage your report and subscriptions.
-                                        </div>
-                                    </div>
-                                    <div class="govuk-task-list__status">
-                                        <strong class="govuk-tag govuk-tag--blue" id="add-media-not-logged-in">
-                                            Incomplete
-                                        </strong>
-                                    </div>
-                                </li>
-                            }
-                        }
-                    </ul>
-                </GdsGridColumn>
-            </GdsGridRow>
-
-            <GdsGridRow>
-                <GdsGridColumn Width="GdsGridColumnWidth.TwoThirds">
-                    <GdsHeading Level="2">Stage 3 - Investigation</GdsHeading>
-                    <ul class="govuk-task-list">
-                        <li class="govuk-task-list__item govuk-task-list__item--with-link">
-                            <div class="govuk-task-list__name-and-hint">
-                                <div aria-describedby="investigation-1-start">
-                                    Submit full report for investigation
-                                </div>
-                                <div id="investigation-1-hint" class="govuk-task-list__hint">
-                                    Will be requested if required and you provided an email.
-                                </div>
-                            </div>
-                            <div class="govuk-task-list__status govuk-task-list__status--cannot-start-yet" id="investigation-1-start">
-                                Cannot start yet
-                            </div>
-                        </li>
-                        <li class="govuk-task-list__item govuk-task-list__item--with-link">
-                            <div class="govuk-task-list__name-and-hint">
-                                <div aria-describedby="investigation-2-result">
-                                    Investigation status
-                                </div>
-                            </div>
-                            <div class="govuk-task-list__status govuk-task-list__status--cannot-start-yet" id="investigation-2-result">
-                                Cannot start yet
-                            </div>
-                        </li>
                     </ul>
                 </GdsGridColumn>
             </GdsGridRow>
@@ -194,15 +75,7 @@ else
                 <li>receive updates</li>
                 <li>speed up applications for any support that may be available</li>
             </ul>
-            <p>Using an account is the best way to manage your record and allows you to edit the information you have provided.</p>
-            <p>
-                <GdsStartButton Href="@RegisterLoginUrl" Text="Register / Sign in" />
-            </p>
-            <p>
-                If you don't wish to use an account you can 
-                <a draggable="false" data-prevent-double-click="true" class="govuk-link" href="@ContactPages.Create.Url">add contact information</a>
-                but <i>you can't edit your record once saved</i>.
-            </p>
+            <p>Choose a verified email address or a social account to register your report and receive updates. When you return, use Sign in with the same email address or account.</p>
             <p>If registered, you can edit your record and provide updates for 6 months after which editing will be closed.</p>
             <p>Your contact details will then be removed after 18 months.</p>
         }

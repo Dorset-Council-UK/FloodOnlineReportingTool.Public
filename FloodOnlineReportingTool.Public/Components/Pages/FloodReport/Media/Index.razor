@@ -11,6 +11,12 @@
     <Authorized>
         <GdsHeading Level="1">@Title</GdsHeading>
 
+        @if (_isLoading)
+        {
+            <GdsSpinner Show />
+        }
+        else
+        {
         <EditForm EditContext="_editContext" OnValidSubmit="OnValidSubmit" FormName="Media">
             <FluentValidationValidator />
             <GdsErrorSummary />
@@ -128,6 +134,10 @@
                                     <td class="govuk-table__cell">
                                         <GdsButton IsSubmit="false" AdditionalCssClasses="govuk-button--warning" OnClick="() => DeleteUploadedFile(file)" Text="Delete file" />
                                         <a href="@GetMediaItemUrl(file)" target="_blank" rel="noreferrer noopener" class="govuk-button govuk-button--secondary">View<span class="govuk-visually-hidden"> (opens in new tab)</span></a>
+                                        @if (file.Id.HasValue)
+                                        {
+                                            <a href="@GetMediaItemUrl(file)" download="@GetDownloadFileName(file)" class="govuk-button govuk-button--secondary">Download<span class="govuk-visually-hidden"> @file.Name</span></a>
+                                        }
                                     </td>
                                 </tr>
                             }
@@ -162,5 +172,6 @@
                 </div>
             }
         </EditForm>
+        }
     </Authorized>
 </AuthorizeView>

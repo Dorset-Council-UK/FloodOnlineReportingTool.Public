@@ -27,6 +27,7 @@ namespace FloodOnlineReportingTool.Public.Components.Pages;
 public partial class Test(
     ILogger<Test> logger,
     ProtectedSessionStorage protectedSessionStorage,
+    SessionStateService sessionStateService,
     ITestService testService,
     IGovNotifyEmailSender govNotifyEmailSender,
     IContactRecordRepository contactRepository,
@@ -101,6 +102,7 @@ public partial class Test(
     private int _floodReportSourcesCount;
     private int _floodReportSourcesCountUser;
     private string? _floodReportSourcesConfirmationReference;
+    private Guid _floodReportSourcesConfirmationId;
 
     // Contact records
     private int _contactRecordsCount;
@@ -374,6 +376,32 @@ public partial class Test(
         ]);
         await FloodReportSourcesCounts_Refresh();
         _floodReportSourcesConfirmationReference = createResult.Value.Reference;
+        _floodReportSourcesConfirmationId = createResult.Value.Id;
+    }
+
+    internal async Task FloodReportSources_TestAnonymousConfirmation()
+    {
+        if (_floodReportSourcesConfirmationReference is null)
+        {
+            await FloodReportSources_CreateTestConfirmation();
+        }
+
+        if (_floodReportSourcesConfirmationId == Guid.Empty || string.IsNullOrWhiteSpace(_floodReportSourcesConfirmationReference))
+        {
+            logger.LogError("The test confirmation report is missing its ID or reference.");
+            throw new InvalidOperationException("The test confirmation report is missing its ID or reference.");
+        }
+
+        await sessionStateService.SaveFloodReportSourceId(_floodReportSourcesConfirmationId);
+        await sessionStateService.SaveConfirmationAccessConsumed(consumed: false);
+        await sessionStateService.SaveConfirmationLoginPending(pending: false);
+
+        var parameters = new Dictionary<string, object?>(StringComparer.Ordinal)
+        {
+            ["reference"] = _floodReportSourcesConfirmationReference,
+        };
+        var url = navigationManager.GetUriWithQueryParameters("test/signout-confirmation", parameters.AsReadOnly());
+        navigationManager.NavigateTo(url, forceLoad: true);
     }
 
     // Investigation

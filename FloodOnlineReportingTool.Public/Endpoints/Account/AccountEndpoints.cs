@@ -1,13 +1,16 @@
 ﻿using FloodOnlineReportingTool.Database.Options;
 using FloodOnlineReportingTool.Public.Authentication;
+using FloodOnlineReportingTool.Public.Models.Order;
 using FloodOnlineReportingTool.Public.Services;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OAuth;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Options;
 using Microsoft.Identity.Web;
+using System.Security.Claims;
 
 namespace FloodOnlineReportingTool.Public.Endpoints.Account;
 
@@ -55,19 +58,26 @@ internal static class AccountEndpoints
         return RedirectHttpResult.IsLocalUrl(absolutePath) ? absolutePath : null;
     }
 
-    internal static async Task<Results<ChallengeHttpResult, UnauthorizedHttpResult, ForbidHttpResult>> SignIn(
+    internal static Results<ChallengeHttpResult, UnauthorizedHttpResult, ForbidHttpResult, BadRequest> SignIn(
         IOptions<GISOptions> options,
+        ILoggerFactory loggerFactory,
         string? redirectUri,
         string? loginHint,
-        string? domainHint
+        string? domainHint,
+        string? prompt
     )
     {
-        await Task.CompletedTask;
+        if (prompt is not null && !string.Equals(prompt, "create", StringComparison.Ordinal))
+        {
+            loggerFactory.CreateLogger("AccountEndpoints").LogWarning("An unsupported sign-in prompt was requested.");
+            return TypedResults.BadRequest();
+        }
 
         var normalisedRedirectUri = NormaliseRedirectUrl(redirectUri, options.Value.PathBase);
 
-        var properties = new AuthenticationProperties
+        var properties = new OpenIdConnectChallengeProperties
         {
+            Prompt = prompt,
             RedirectUri = normalisedRedirectUri ?? $"/{options.Value.PathBase}",
             Parameters =
             {
@@ -79,11 +89,84 @@ internal static class AccountEndpoints
         return TypedResults.Challenge(properties, [CookieAuthenticationDefaults.AuthenticationScheme, OpenIdConnectDefaults.AuthenticationScheme]);
     }
 
+    internal static IResult StepUp(HttpContext context, string? returnUrl)
+    {
+        var destination = LocalStepUpDestination(context, returnUrl);
+        if (MfaAccess.HasMfa(context.User))
+        {
+            return TypedResults.LocalRedirect(destination);
+        }
+
+        var userId = context.User.UserId;
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return TypedResults.Forbid();
+        }
+
+        var properties = new AuthenticationProperties
+        {
+            RedirectUri = QueryHelpers.AddQueryString(context.Request.PathBase.Add("/account/step-up-complete").Value!, "returnUrl", destination),
+            Items =
+            {
+                [MfaAccess.StepUpContextKey] = MfaAccess.AuthenticationContext,
+                [MfaAccess.StepUpClaimsKey] = System.Text.Json.JsonSerializer.Serialize(new { id_token = new { acrs = new { essential = true, value = MfaAccess.AuthenticationContext } } }),
+                [MfaAccess.StepUpUserKey] = userId,
+            },
+        };
+        return TypedResults.Challenge(properties, [OpenIdConnectDefaults.AuthenticationScheme]);
+    }
+
+    internal static IResult StepUpComplete(HttpContext context, ILoggerFactory loggerFactory, string? returnUrl)
+    {
+        if (!MfaAccess.HasMfa(context.User))
+        {
+            loggerFactory.CreateLogger("AccountEndpoints").LogWarning("The identity provider did not return the required MFA authentication context.");
+            return TypedResults.LocalRedirect(context.Request.PathBase.Add($"/{GeneralPages.AccessDenied.Url}").Value!);
+        }
+
+        return TypedResults.LocalRedirect(LocalStepUpDestination(context, returnUrl));
+    }
+
+    private static string LocalStepUpDestination(HttpContext context, string? returnUrl)
+    {
+        var pathBase = context.Request.PathBase;
+        if (!string.IsNullOrWhiteSpace(returnUrl) && RedirectHttpResult.IsLocalUrl(returnUrl) &&
+            !returnUrl.Contains('\\') &&
+            !returnUrl.Split('?', '#')[0].Split('/').Any(segment => segment is "." or ".."))
+        {
+            var path = new PathString(returnUrl.Split('?', '#')[0]);
+            if ((!pathBase.HasValue || path.StartsWithSegments(pathBase, StringComparison.OrdinalIgnoreCase, out path)) &&
+                !IsAuthenticationFlowPath(path.Value.AsSpan()))
+            {
+                return returnUrl;
+            }
+        }
+
+        return pathBase.Add("/").Value!;
+    }
+
     internal static Results<SignOutHttpResult, UnauthorizedHttpResult> SignOut(IOptions<GISOptions> options)
+    {
+        return CreateSignOut($"/{options.Value.PathBase}/account/signedout");
+    }
+
+    internal static Results<SignOutHttpResult, BadRequest> SignOutForConfirmationTest(HttpContext context, ILoggerFactory loggerFactory, string? reference)
+    {
+        if (string.IsNullOrWhiteSpace(reference))
+        {
+            loggerFactory.CreateLogger("AccountEndpoints").LogWarning("Test confirmation sign-out requested without a report reference.");
+            return TypedResults.BadRequest();
+        }
+
+        var destination = QueryHelpers.AddQueryString($"{context.Request.PathBase}/{FloodReportCreatePages.Confirmation.Url}", "reference", reference);
+        return CreateSignOut(destination);
+    }
+
+    private static SignOutHttpResult CreateSignOut(string redirectUri)
     {
         var properties = new AuthenticationProperties
         {
-            RedirectUri = $"/{options.Value.PathBase}/account/signedout",
+            RedirectUri = redirectUri,
         };
 
         return TypedResults.SignOut(properties, [CookieAuthenticationDefaults.AuthenticationScheme, OpenIdConnectDefaults.AuthenticationScheme]);

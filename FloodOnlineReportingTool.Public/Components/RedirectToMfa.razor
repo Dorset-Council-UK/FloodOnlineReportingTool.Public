@@ -1,0 +1,6 @@
+@using FloodOnlineReportingTool.Public.Authentication
+@inject NavigationManager NavigationManager
+
+@code {
+    protected override void OnInitialized() => MfaAccess.RequestStepUp(NavigationManager);
+}
