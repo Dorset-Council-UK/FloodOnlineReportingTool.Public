@@ -1,16 +1,19 @@
 using FloodOnlineReportingTool.Database.Repositories;
+using FloodOnlineReportingTool.Public.Authentication;
 using FloodOnlineReportingTool.Public.Models.Media;
 using FloodOnlineReportingTool.Public.Models.Order;
 using FloodOnlineReportingTool.Public.Services;
 using GdsBlazorComponents;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.JSInterop;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.Formats.Jpeg;
 using SixLabors.ImageSharp.Processing;
 using System.Globalization;
+using System.Security.Claims;
 
 namespace FloodOnlineReportingTool.Public.Components.Pages.FloodReport.Media;
 
@@ -20,7 +23,10 @@ public partial class Index(
     NavigationManager navigationManager,
     IJSRuntime JS,
     IBlobStorageService blobStorageService,
-    IMediaItemRepository mediaItemRepository
+    IMediaItemRepository mediaItemRepository,
+    IContactRecordRepository contactRepository,
+    IAuthorizationService authorizationService,
+    SessionStateService sessionStorage
 ) : IAsyncDisposable
 {
     // Page order properties
@@ -28,6 +34,10 @@ public partial class Index(
 
     [Parameter]
     public Guid FloodReportSourceId { get; set; }
+
+    [CascadingParameter]
+    public Task<AuthenticationState>? AuthenticationState { get; set; }
+
     [SupplyParameterFromQuery(Name = "back_url")]
     public string BackURL { get; set; } = "confirmation";
 
@@ -75,6 +85,7 @@ public partial class Index(
     private FieldIdentifier _fieldIdentifier;
 
     private bool _isSubmittingFiles = false;
+    private bool _isLoading = true;
 
     private readonly List<IBrowserFile> _uploadingFiles = [];
     private readonly List<RejectedFile> _rejectedFiles = [];
@@ -86,25 +97,55 @@ public partial class Index(
 
     private Models.FloodReport.Create.Media Model { get; set; } = default!;
 
-    protected override async Task OnInitializedAsync()
+    protected override void OnInitialized()
     {
-        // Setup model and edit context
         Model ??= new();
         _editContext = new(Model);
         _editContext.SetFieldCssClassProvider(new GdsFieldCssClassProvider());
         _validationMessageStore = new(_editContext);
         _fieldIdentifier = new(Model, nameof(Model.UploadedFiles));
+    }
 
-        if (FloodReportSourceId == Guid.Empty)
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
         {
-            logger.LogWarning("Flood report source ID was not available");
-            _validationMessageStore.Add(_fieldIdentifier, "You are not able to add media without a related flood report source");
-            _editContext.NotifyValidationStateChanged();
+            return;
         }
-        else
+
+        if (!await CanAccessReportAsync())
         {
-            await LoadExistingMediaItems();
+            logger.LogWarning("User is not permitted to manage media for the requested report.");
+            navigationManager.NavigateTo(GeneralPages.AccessDenied.Url);
+            return;
         }
+
+        await LoadExistingMediaItems();
+        _isLoading = false;
+        StateHasChanged();
+    }
+
+    private async Task<bool> CanAccessReportAsync()
+    {
+        var user = AuthenticationState is null ? null : (await AuthenticationState).User;
+        if (user?.Identity?.IsAuthenticated != true || string.IsNullOrWhiteSpace(user.UserId) || FloodReportSourceId == Guid.Empty)
+        {
+            return false;
+        }
+
+        if ((await authorizationService.AuthorizeAsync(user, PolicyNames.Admin)).Succeeded)
+        {
+            return true;
+        }
+
+        var contacts = await contactRepository.GetContactsByReport(FloodReportSourceId, _cts.Token);
+        if (contacts.Any(contact => contact.SubscribeRecords.Any(subscription => SubscriptionAccess.IsOwnContact(user, contact, subscription))))
+        {
+            return true;
+        }
+
+        var hasOwner = contacts.Any(contact => contact.SubscribeRecords.Any(subscription => subscription.IsRecordOwner));
+        return !hasOwner && await sessionStorage.GetFloodReportSourceId() == FloodReportSourceId;
     }
 
     public async ValueTask DisposeAsync()
@@ -137,6 +178,13 @@ public partial class Index(
 
     private async Task OnFilesSubmitted(IReadOnlyList<IBrowserFile>? files)
     {
+        if (!await CanAccessReportAsync())
+        {
+            logger.LogWarning("User attempted to upload media without report access.");
+            navigationManager.NavigateTo(GeneralPages.AccessDenied.Url);
+            return;
+        }
+
         _isSubmittingFiles = true;
 
         if (!ValidateFileUploadLimits(files))
@@ -241,6 +289,10 @@ public partial class Index(
         var encodedBlobName = Uri.EscapeDataString(mediaItem.BlobName);
         return $"api/media/{FloodReportSourceId}?blobName={encodedBlobName}";
     }
+
+    private static string GetDownloadFileName(Models.FloodReport.Create.MediaItem mediaItem) =>
+        Path.HasExtension(mediaItem.Name) ? mediaItem.Name : $"{mediaItem.Name}{Path.GetExtension(mediaItem.BlobName)}";
+
     private string GetMediaItemThumbnailUrl(Models.FloodReport.Create.MediaItem mediaItem)
     {
         var encodedBlobName = Uri.EscapeDataString(GetThumbnailFromBlobName(mediaItem.BlobName));
@@ -270,11 +322,28 @@ public partial class Index(
         await blobStorageService.UploadFileToBlobAsync(thumbnailFileName, ThumbnailContentType, thumbnailStream);
     }
 
-    private void StartRename(Models.FloodReport.Create.MediaItem file)
+    private async Task StartRename(Models.FloodReport.Create.MediaItem file)
     {
+        if (!await CanEditMediaAsync(file))
+        {
+            return;
+        }
+
         _renamingFile = file;
         _renameText = file.Name;
         _renameError = null;
+    }
+
+    private async Task<bool> CanEditMediaAsync(Models.FloodReport.Create.MediaItem file)
+    {
+        if (!Model.UploadedFiles.Contains(file) || !await CanAccessReportAsync())
+        {
+            logger.LogWarning("User attempted to edit media without report access.");
+            navigationManager.NavigateTo(GeneralPages.AccessDenied.Url);
+            return false;
+        }
+
+        return true;
     }
 
     private void CancelRename()
@@ -288,6 +357,11 @@ public partial class Index(
 
     private async Task SaveRename(Models.FloodReport.Create.MediaItem file)
     {
+        if (!await CanEditMediaAsync(file))
+        {
+            return;
+        }
+
         _renameError = null;
 
         if (string.IsNullOrWhiteSpace(_renameText))
@@ -319,6 +393,11 @@ public partial class Index(
 
     private async Task DeleteUploadedFile(Models.FloodReport.Create.MediaItem file)
     {
+        if (!await CanEditMediaAsync(file))
+        {
+            return;
+        }
+
         //confirm
         bool confirmDelete = await JS.InvokeAsync<bool>("confirm", _cts.Token, "Are you sure you want to delete this file?");
         if (confirmDelete)
@@ -424,8 +503,10 @@ public partial class Index(
 
     private async Task OnValidSubmit()
     {
-        if (FloodReportSourceId == Guid.Empty)
+        if (!await CanAccessReportAsync())
         {
+            logger.LogWarning("User attempted to save media without report access.");
+            navigationManager.NavigateTo(GeneralPages.AccessDenied.Url);
             return;
         }
 

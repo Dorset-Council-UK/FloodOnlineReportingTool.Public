@@ -209,8 +209,7 @@ internal class GovNotifyEmailSender(
     }
 
     /// <summary>
-    /// This triggers an email to a non-user additional contact. The user will get a magic link 
-    /// Expiry is 3 days
+    /// Sends an email verification code to an additional contact; it does not provide sign-in access.
     /// </summary>
     /// <returns></returns>
     public async Task<string> SendEmailVerificationLinkNotification(string contactEmail, string contactDisplayName, int? verificationCode, DateTimeOffset verificationExpiryUtc)

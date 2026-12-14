@@ -38,6 +38,17 @@ public class FloodReportSourceRepository(
             .CountAsync(cancellationToken);
     }
 
+    public async Task<bool> ReportOwnedByUser(string userId, string reference, CancellationToken ct)
+    {
+        await using var context = await contextFactory.CreateDbContextAsync(ct);
+
+        return await OwnedByUser(context.FloodReportSources, userId, reference).AnyAsync(ct);
+    }
+
+    private static IQueryable<FloodReportSource> OwnedByUser(IQueryable<FloodReportSource> reports, string userId, string reference) =>
+        reports.Where(report => report.Reference == reference && report.ContactRecords.Any(contact =>
+            contact.ContactUserId == userId && contact.SubscribeRecords.Any(subscription => subscription.IsRecordOwner)));
+
     public async Task<IReadOnlyCollection<FloodReportSource>> ReportedByUser(string userId, CancellationToken ct)
     {
         await using var context = await contextFactory.CreateDbContextAsync(ct);
@@ -56,17 +67,13 @@ public class FloodReportSourceRepository(
             .ToListAsync(ct);
     }
 
-    public async Task<FloodReportSource?> ReportedByUser(string userId, Guid floodReportSourceId, CancellationToken ct)
+    public async Task<FloodReportSource?> GetOwnedByUser(string userId, string reference, CancellationToken ct)
     {
         await using var context = await contextFactory.CreateDbContextAsync(ct);
 
-        // EligibilityCheck and Investigation auto include
-        return await context.ContactRecords
+        return await OwnedByUser(context.FloodReportSources, userId, reference)
             .AsNoTracking()
             .AsSplitQuery()
-            .Where(cr => cr.ContactUserId == userId)
-            .SelectMany(cr => cr.FloodReportSources)
-            .Where(frs => frs.Id == floodReportSourceId)
             .Include(frs => frs.ContactRecords)
             .Include(frs => frs.EligibilityCheck)
             .Include(frs => frs.Investigation)
@@ -96,27 +103,50 @@ public class FloodReportSourceRepository(
     {
         await using var context = await contextFactory.CreateDbContextAsync(ct);
 
+        await context.ContactSubscribeRecords
+            .Where(subscription => subscription.ContactRecord != null &&
+                subscription.ContactRecord.FloodReportSources.Any(report => report.Id == floodReportSourceId) &&
+                (subscription.IsRecordOwner || subscription.IsEmailVerified) && !subscription.IsSubscribed)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(subscription => subscription.IsSubscribed, true), ct);
+
         var floodReportSource = await context.FloodReportSources
+            .AsNoTracking()
             .Include(frs => frs.ContactRecords)
                 .ThenInclude(cr => cr.SubscribeRecords)
             .Include(frs => frs.EligibilityCheck)
             .FirstOrDefaultAsync(frs => frs.Id == floodReportSourceId, ct);
 
-        if (floodReportSource == null)
+        if (floodReportSource is null)
         {
             logger.LogInformation("Flood report source with ID {FloodReportSourceId} not found", floodReportSourceId);
             return Result<FloodReportSource>.Failure(["Flood report not found."]);
         }
-        foreach(var contactRecord in floodReportSource.ContactRecords)
+
+        return Result<FloodReportSource>.Success(floodReportSource);
+    }
+
+    public async Task<Result<FloodReportSource>> EnableOwnContactSubscriptionForReport(Guid floodReportSourceId, string userId, CancellationToken ct)
+    {
+        await using var context = await contextFactory.CreateDbContextAsync(ct);
+        var report = await context.FloodReportSources
+            .Include(frs => frs.ContactRecords)
+                .ThenInclude(contact => contact.SubscribeRecords)
+            .Include(frs => frs.EligibilityCheck)
+            .FirstOrDefaultAsync(frs => frs.Id == floodReportSourceId, ct);
+
+        var owner = report?.ContactRecords
+            .Where(contact => contact.ContactUserId == userId)
+            .SelectMany(contact => contact.SubscribeRecords)
+            .FirstOrDefault(subscription => subscription.IsRecordOwner);
+        if (owner is null)
         {
-            foreach (var subscriptionRecord in contactRecord.SubscribeRecords)
-            {
-                subscriptionRecord.IsSubscribed = true;
-            }
+            logger.LogWarning("Owner subscription not found for flood report source {FloodReportSourceId}", floodReportSourceId);
+            return Result<FloodReportSource>.Failure(["Your subscription could not be found."]);
         }
 
+        owner.IsSubscribed = true;
         await context.SaveChangesAsync(ct);
-        return Result<FloodReportSource>.Success(floodReportSource);
+        return Result<FloodReportSource>.Success(report!);
     }
 
     private async Task<string> CreateReference(CancellationToken ct)
