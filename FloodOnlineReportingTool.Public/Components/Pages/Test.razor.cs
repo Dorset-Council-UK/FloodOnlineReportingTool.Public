@@ -23,7 +23,7 @@ using System.Security.Claims;
 
 namespace FloodOnlineReportingTool.Public.Components.Pages;
 
-[Authorize(Policy = PolicyNames.Admin)]
+[Authorize(Roles = RoleNames.Admin)]
 public partial class Test(
     ILogger<Test> logger,
     ProtectedSessionStorage protectedSessionStorage,
@@ -36,6 +36,7 @@ public partial class Test(
     IOutboxMessageService outboxMessageService,
     IOptions<GovNotifyOptions> govNotifyOptions,
     ISubscribeRecordRepository subscribeRecordRepository,
+    IAuthorizationService authorizationService,
     NavigationManager navigationManager
 ) : IAsyncDisposable
 {
@@ -97,6 +98,7 @@ public partial class Test(
     };
 
     private string _userId = string.Empty;
+    private bool _hasAdminAccess;
 
     // Flood report sources
     private int _floodReportSourcesCount;
@@ -125,6 +127,10 @@ public partial class Test(
     // Notifications
     private string? _notificationTestEmailAddress;
     private bool _notificationHasTestNotification;
+    private string _requestMoreReference = string.Empty;
+    private string? _requestMoreMessage;
+    private bool _requestMoreFailed;
+    private bool _requestMoreInProgress;
 
     private string SignInUrl
     {
@@ -151,11 +157,15 @@ public partial class Test(
 
     protected override async Task OnInitializedAsync()
     {
-        // Protected by the [Authorize] attribute
-
         if (AuthenticationState is not null)
         {
             var authState = await AuthenticationState;
+            if (!(await authorizationService.AuthorizeAsync(authState.User, PolicyNames.Admin)).Succeeded)
+            {
+                return;
+            }
+
+            _hasAdminAccess = true;
             _userId = authState.User.UserId ?? "";
             if (string.IsNullOrWhiteSpace(_userId))
             {
@@ -202,7 +212,7 @@ public partial class Test(
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender)
+        if (firstRender && _hasAdminAccess)
         {
             // Notifications
             await TestRedaction();
@@ -221,9 +231,39 @@ public partial class Test(
 
     private async Task Notifcation_RequestMoreSendTest()
     {
-        if (!string.IsNullOrWhiteSpace(_notificationTestEmailAddress))
+        if (_requestMoreInProgress)
         {
-            _ = await govNotifyEmailSender.SendInvestigationRequestNotification("TEST_123", "Test User", _notificationTestEmailAddress, Guid.NewGuid(), DateTimeOffset.Now);
+            return;
+        }
+
+        _requestMoreMessage = null;
+        _requestMoreFailed = false;
+        if (string.IsNullOrWhiteSpace(_requestMoreReference))
+        {
+            _requestMoreFailed = true;
+            _requestMoreMessage = "Enter a flood report reference.";
+            return;
+        }
+
+        _requestMoreInProgress = true;
+        try
+        {
+            var result = await floodReportSourceRepository.Update(
+                _requestMoreReference.Trim(), RecordStatusIds.ActionNeeded, _cts.Token);
+            _requestMoreFailed = !result.IsSuccess;
+            _requestMoreMessage = result.IsSuccess
+                ? "The status was updated and the notification was sent."
+                : string.Join(" ", result.Errors);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogError(ex, "Failed to update the report or send the investigation request.");
+            _requestMoreFailed = true;
+            _requestMoreMessage = "The request failed. The status may have been updated before the notification failed; check the report and logs before retrying.";
+        }
+        finally
+        {
+            _requestMoreInProgress = false;
         }
     }
 

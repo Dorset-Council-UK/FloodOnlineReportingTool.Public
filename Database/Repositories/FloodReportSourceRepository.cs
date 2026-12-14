@@ -450,6 +450,8 @@ public class FloodReportSourceRepository(
 
         // Find the users flood report source
         var floodReportSource = await context.FloodReportSources
+            .Include(frs => frs.ContactRecords)
+                .ThenInclude(cr => cr.SubscribeRecords)
             .IgnoreAutoIncludes()
             .FirstOrDefaultAsync(frs => frs.Reference == reference, ct);
 
@@ -463,18 +465,55 @@ public class FloodReportSourceRepository(
 
         context.Update(floodReportSource);
         await context.SaveChangesAsync(ct);
-
-        // TODO - send email notification to the user to request a full investigation if the
-        // status is set to "Action needed"   
-        if (statusId == /* action needed status id */)
+   
+        if (statusId == RecordStatusIds.ActionNeeded)
         {
+            var owners = floodReportSource.ContactRecords
+                            .Where(contact => !string.IsNullOrWhiteSpace(contact.ContactUserId))
+                            .SelectMany(contact => contact.SubscribeRecords)
+                            .Where(subscription => subscription.IsRecordOwner)
+                            .Take(2)
+                            .ToArray();
+
+            if (owners.Length != 1 || string.IsNullOrWhiteSpace(owners[0].EmailAddress))
+            {
+                logger.LogWarning(
+                    "Cannot send investigation request: report {Reference} does not have exactly one owner with an email address.",
+                    reference);
+
+                return Result<FloodReportSource?>.Failure(
+                    ["The status was updated, but the report owner could not be identified for notification."]);
+            }
+
+            var owner = owners[0];
+
             await govNotifyEmailSender.SendInvestigationRequestNotification(
                 floodReportSource.Reference,
-                // display name
-                // email address
+                owner.ContactName,
+                owner.EmailAddress,
                 floodReportSource.Id,
                 floodReportSource.CreatedUtc
             );
+
+            var carbonCopies = floodReportSource.ContactRecords
+                            .Where(contact => !string.IsNullOrWhiteSpace(contact.ContactUserId))
+                            .SelectMany(contact => contact.SubscribeRecords)
+                            .Where(subscription => subscription.IsRecordOwner == false)
+                            .Take(2)
+                            .ToArray();
+
+            if (carbonCopies.Length > 0)
+            {
+                // TODO - Do we need to send carbon copies here?
+                //await govNotifyEmailSender.SendInvestigationRequestNotificationCarbonCopy(
+                //    floodReportSource.Reference,
+                //    carbonCopies.Select(cc => cc.EmailAddress).ToArray(),
+                //    floodReportSource.Id,
+                //    floodReportSource.CreatedUtc
+                //);
+
+            }
+
         }
 
         logger.LogInformation("Updated flood report source for reference {Reference}", reference);
