@@ -21,8 +21,7 @@
     <GdsFormGroup>
         <GdsLabel Text="Email address" />
         <GdsHint>
-            <div>Use the email address from your sign-in account. We’ll use it for updates on your case.</div>
-            <div>Email addresses will be deleted within 6 months unless a further investigation is started.</div>
+            <div>Readonly - We'll use this email address from your account to send updates on your case.</div>
         </GdsHint>
         <GdsErrorMessage />
         <GdsInputText @bind-Value="Model.EmailAddress" class="govuk-input" type="email" spellcheck="false" autocomplete="email" aria-describedby="EmailAddress-hint" readonly />
