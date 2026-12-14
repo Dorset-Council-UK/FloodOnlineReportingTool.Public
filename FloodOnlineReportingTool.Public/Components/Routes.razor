@@ -1,10 +1,15 @@
 ﻿@using FloodOnlineReportingTool.Public.Components.Pages
+@using FloodOnlineReportingTool.Public.Authentication
 @using Microsoft.AspNetCore.Components.Authorization
 <Router AppAssembly="typeof(Program).Assembly">
     <Found Context="routeData">
         <AuthorizeRouteView RouteData="routeData" DefaultLayout="typeof(Layout.MainLayout)">
             <NotAuthorized Context="_authState">
-                @if (_authState.User.Identity?.IsAuthenticated == true)
+                @if (_authState.User.Identity?.IsAuthenticated == true && _authState.User.IsInRole(RoleNames.Admin) && !MfaAccess.HasMfa(_authState.User))
+                {
+                    <RedirectToMfa />
+                }
+                else if (_authState.User.Identity?.IsAuthenticated == true)
                 {
                     <RedirectToAccessDenied />
                 }

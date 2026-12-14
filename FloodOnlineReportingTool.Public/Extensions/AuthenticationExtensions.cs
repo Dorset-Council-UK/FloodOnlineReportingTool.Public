@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Components.Server.Circuits;
 using Microsoft.Extensions.Options;
 using Microsoft.Identity.Web;
+using System.Security.Claims;
 
 namespace Microsoft.AspNetCore.Builder;
 
@@ -66,7 +67,8 @@ internal static class AuthenticationExtensions
                     context.User.IsInRole(RoleNames.Admin)))
             .AddPolicy(PolicyNames.Admin, policy => policy
                 .RequireAuthenticatedUser()
-                .RequireRole(RoleNames.Admin))
+                .RequireRole(RoleNames.Admin)
+                .RequireAssertion(context => MfaAccess.HasMfa(context.User)))
             .AddPolicy(PolicyNames.PersonalData, policy => policy
                 .RequireAuthenticatedUser()
                 .RequireRole(RoleNames.PersonalData))
@@ -92,6 +94,29 @@ internal static class AuthenticationExtensions
             .Configure<IHttpClientFactory>((options, httpClientFactory) =>
             {
                 options.Backchannel = httpClientFactory.CreateClient(clientName);
+                var existingRedirect = options.Events.OnRedirectToIdentityProvider;
+                options.Events.OnRedirectToIdentityProvider = async context =>
+                {
+                    await existingRedirect(context);
+                    if (context.Properties.Items.TryGetValue(MfaAccess.StepUpContextKey, out var acrValues))
+                    {
+                        context.ProtocolMessage.AcrValues = acrValues;
+                    }
+                    if (context.Properties.Items.TryGetValue(MfaAccess.StepUpClaimsKey, out var claims))
+                    {
+                        context.ProtocolMessage.SetParameter("claims", claims);
+                    }
+                };
+                var existingTokenValidated = options.Events.OnTokenValidated;
+                options.Events.OnTokenValidated = async context =>
+                {
+                    await existingTokenValidated(context);
+                    if (context.Properties.Items.TryGetValue(MfaAccess.StepUpUserKey, out var userId) &&
+                        !string.Equals(userId, context.Principal?.UserId, StringComparison.Ordinal))
+                    {
+                        context.Fail("The MFA sign-in must use the same account.");
+                    }
+                };
             });
     }
 
@@ -103,11 +128,26 @@ internal static class AuthenticationExtensions
             .WithSummary("Signs the user into the application")
             .AllowAnonymous();
 
+        app.MapGet("account/step-up", AccountEndpoints.StepUp)
+            .WithTags("Account")
+            .WithDisplayName("Verify your identity")
+            .RequireAuthorization();
+
+        app.MapGet("account/step-up-complete", AccountEndpoints.StepUpComplete)
+            .WithTags("Account")
+            .WithDisplayName("Complete identity verification")
+            .RequireAuthorization();
+
         app.MapGet("account/signout", AccountEndpoints.SignOut)
             .WithTags("Account")
             .WithDisplayName("Sign out")
             .WithSummary("Signs the user out of the application.")
             .AllowAnonymous();
+
+        app.MapGet("test/signout-confirmation", AccountEndpoints.SignOutForConfirmationTest)
+            .WithTags("Account")
+            .WithDisplayName("Sign out for anonymous confirmation test")
+            .RequireAuthorization(PolicyNames.Admin);
 
         app.MapGet("MicrosoftIdentity/Account/Challenge", AccountEndpoints.IdentityChallenge)
             .WithTags("Account")

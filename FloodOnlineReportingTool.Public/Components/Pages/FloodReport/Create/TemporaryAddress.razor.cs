@@ -81,7 +81,8 @@ public partial class TemporaryAddress(
 
     private async Task OnSubmit()
     {
-        if (_editContext.Validate())
+        var isValid = await _editContext.ValidateAsync(_cts.Token);
+        if (isValid)
         {
             await OnValidSubmit();
         }

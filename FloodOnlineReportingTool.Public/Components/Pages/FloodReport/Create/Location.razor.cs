@@ -196,12 +196,11 @@ public partial class Location(
     {
         _messageStore.Clear();
 
-        if (!_editContext.Validate())
+        var isValid = await _editContext.ValidateAsync(_cts.Token);
+        if (isValid)
         {
-            return;
+            await OnValidSubmit();
         }
-
-        await OnValidSubmit();
     }
 
     private async Task OnValidSubmit()

@@ -2,13 +2,18 @@ using FloodOnlineReportingTool.Contracts.Shared;
 using FloodOnlineReportingTool.Database.Models;
 using FloodOnlineReportingTool.Database.Models.Flood;
 using FloodOnlineReportingTool.Database.Repositories;
+using FloodOnlineReportingTool.Public.Authentication;
 using FloodOnlineReportingTool.Public.Models.FloodReport.Contact;
 using FloodOnlineReportingTool.Public.Models.FloodReport.Contact.Subscribe;
 using FloodOnlineReportingTool.Public.Models.Order;
 using FloodOnlineReportingTool.Public.Services;
 using GdsBlazorComponents;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Forms;
+using Microsoft.JSInterop;
+using System.Security.Claims;
 
 namespace FloodOnlineReportingTool.Public.Components.Pages.FloodReport.Contacts;
 
@@ -19,20 +24,28 @@ public partial class Summary(
     ISubscribeRecordRepository subscribeRecordRepository,
     NavigationManager navigationManager,
     SessionStateService scopedSessionStorage,
+    IAuthorizationService authorizationService,
+    IJSRuntime jsRuntime,
     IGovNotifyEmailSender govNotifyEmailSender
 ) : IPageOrder, IAsyncDisposable
 {
     private readonly CancellationTokenSource _cts = new();
     private Guid _floodReportSourceId = Guid.Empty;
     private bool _isLoading = true;
+    private bool _isAdminView;
+    private string? _invitationError;
     private ContactModel? _reportOwnerContact;
     private IReadOnlyCollection<ContactModel> _contactModels = [];
     private int _numberOfUnusedRecordTypes;
+    private int _additionalContactCount;
 
     private EditContext _editContext = default!;
 
     [Parameter]
     public Guid? FloodReportSourceId { get; set; }
+
+    [CascadingParameter]
+    public Task<AuthenticationState>? AuthenticationState { get; set; }
 
     private SubscribeModel Model { get; set; } = default!;
 
@@ -93,31 +106,128 @@ public partial class Summary(
 
     private async Task LoadContactData()
     {
-        var reportOwnerSubscribeRecord = await subscribeRecordRepository.GetReportOwnerContactByReport(_floodReportSourceId, _cts.Token);
-        _reportOwnerContact = reportOwnerSubscribeRecord?.ToContactModel();
-
-        if (_reportOwnerContact is null)
+        var user = AuthenticationState is null ? null : (await AuthenticationState).User;
+        if (user?.Identity?.IsAuthenticated != true || string.IsNullOrWhiteSpace(user.UserId))
         {
-            // This is not allowed, setup an owner
-            navigationManager.NavigateTo($"{SubscriptionPages.Home.Url}?Owns=true");
+            logger.LogWarning("Subscription summary requires an authenticated owner.");
+            navigationManager.NavigateTo(GeneralPages.AccessDenied.Url);
             return;
         }
 
         var allContactRecords = await contactRepository.GetContactsByReport(_floodReportSourceId, _cts.Token);
+        var reportOwnerSubscribeRecord = allContactRecords
+            .SelectMany(contact => contact.SubscribeRecords.Where(subscription => SubscriptionAccess.IsOwnContact(user, contact, subscription)))
+            .FirstOrDefault();
+        _isAdminView = false;
+        if (reportOwnerSubscribeRecord is null &&
+            (await authorizationService.AuthorizeAsync(user, PolicyNames.Admin)).Succeeded &&
+            (await authorizationService.AuthorizeAsync(user, PolicyNames.PersonalData)).Succeeded)
+        {
+            _isAdminView = true;
+            _reportOwnerContact = allContactRecords.SelectMany(contact => contact.SubscribeRecords)
+                .FirstOrDefault(subscription => subscription.IsRecordOwner)?.ToContactModel();
+            _contactModels = [.. allContactRecords.SelectMany(contact => contact.SubscribeRecords)
+                .Where(subscription => !subscription.IsRecordOwner).Select(subscription => subscription.ToContactModel())];
+            return;
+        }
 
-        // Filter out the report owner from the additional contacts list
-        _contactModels = [.. allContactRecords
-            .SelectMany(cr => cr.SubscribeRecords)
-            .Where(sr => !sr.IsRecordOwner)
-            .Select(sr => sr.ToContactModel()),
-         ];
+        _reportOwnerContact = reportOwnerSubscribeRecord?.ToContactModel();
+
+        if (_reportOwnerContact is null)
+        {
+            var sessionReportId = await scopedSessionStorage.GetFloodReportSourceId();
+            if (sessionReportId == _floodReportSourceId && !allContactRecords.SelectMany(contact => contact.SubscribeRecords).Any(subscription => subscription.IsRecordOwner))
+            {
+                navigationManager.NavigateTo(SubscriptionPages.Home.Url);
+            }
+            else
+            {
+                logger.LogWarning("User is not the owner of the requested report.");
+                navigationManager.NavigateTo(GeneralPages.AccessDenied.Url);
+            }
+            return;
+        }
+
+        await scopedSessionStorage.SaveFloodReportSourceId(_floodReportSourceId);
+
+        if (string.IsNullOrWhiteSpace(user.Email) || !reportOwnerSubscribeRecord!.IsEmailVerified ||
+            !string.Equals(reportOwnerSubscribeRecord.EmailAddress, user.Email, StringComparison.OrdinalIgnoreCase))
+        {
+            logger.LogInformation("Owner contact details need to be updated to match the signed-in account.");
+            navigationManager.NavigateTo($"{ContactPages.Change.Url}/{reportOwnerSubscribeRecord.Id}");
+            return;
+        }
+
+        var additionalContacts = allContactRecords.SelectMany(contact => contact.SubscribeRecords)
+            .Where(subscription => !subscription.IsRecordOwner).ToArray();
+        _additionalContactCount = additionalContacts.Length;
         _numberOfUnusedRecordTypes = await contactRepository.CountUnusedRecordTypes(_floodReportSourceId, _cts.Token);
+        _contactModels = MfaAccess.HasMfa(user)
+            ? [.. additionalContacts.Select(subscription => subscription.ToContactModel())]
+            : [];
+    }
+
+    private async Task CancelInvitationAsync(ContactModel contact)
+    {
+        _invitationError = null;
+        var user = AuthenticationState is null ? null : (await AuthenticationState).User;
+        if (!MfaAccess.HasMfa(user) || contact.Id is not Guid subscriptionId)
+        {
+            logger.LogWarning("User is not permitted to cancel this invitation.");
+            navigationManager.NavigateTo(GeneralPages.AccessDenied.Url);
+            return;
+        }
+
+        var contacts = await contactRepository.GetContactsByReport(_floodReportSourceId, _cts.Token);
+        var owner = contacts.FirstOrDefault(record => record.SubscribeRecords.Any(subscription =>
+            SubscriptionAccess.IsOwnContact(user, record, subscription)) &&
+            record.SubscribeRecords.Any(subscription => subscription.Id == subscriptionId && !subscription.IsRecordOwner));
+        if (owner is null)
+        {
+            logger.LogWarning("User attempted to cancel an invitation for a report they do not own.");
+            navigationManager.NavigateTo(GeneralPages.AccessDenied.Url);
+            return;
+        }
+
+        if (!await jsRuntime.InvokeAsync<bool>("confirm", _cts.Token, "Cancel this invitation and delete the contact?"))
+        {
+            return;
+        }
+
+        if (!await subscribeRecordRepository.CancelInvitation(subscriptionId, owner.Id, _cts.Token))
+        {
+            logger.LogWarning("Invitation {SubscriptionId} could not be cancelled because it is no longer pending.", subscriptionId);
+            _invitationError = "The invitation could not be cancelled because it is no longer pending. The contact list has been refreshed.";
+        }
+        await LoadContactData();
     }
 
     private async Task OnSubmit()
     {
+        var user = AuthenticationState is null ? null : (await AuthenticationState).User;
+        var hasMfa = MfaAccess.HasMfa(user);
+        var userId = user.UserId;
+        var contacts = await contactRepository.GetContactsByReport(_floodReportSourceId, _cts.Token);
+        var owner = contacts.SelectMany(contact => contact.SubscribeRecords
+            .Where(subscription => SubscriptionAccess.IsOwnContact(user, contact, subscription))).FirstOrDefault();
+        if (user?.Identity?.IsAuthenticated != true || string.IsNullOrWhiteSpace(userId) || owner is null)
+        {
+            logger.LogWarning("User attempted to confirm subscriptions for a report they do not own.");
+            navigationManager.NavigateTo(GeneralPages.AccessDenied.Url);
+            return;
+        }
 
-        var enableSubscriptionsResult = await floodReportSourceRepository.EnableContactSubscriptionsForReport(_floodReportSourceId, _cts.Token);
+        if (string.IsNullOrWhiteSpace(user.Email) || !owner.IsEmailVerified ||
+            !string.Equals(owner.EmailAddress, user.Email, StringComparison.OrdinalIgnoreCase))
+        {
+            logger.LogWarning("Owner email must match the signed-in account before confirming subscriptions.");
+            navigationManager.NavigateTo($"{ContactPages.Change.Url}/{owner.Id}");
+            return;
+        }
+
+        var enableSubscriptionsResult = hasMfa
+            ? await floodReportSourceRepository.EnableContactSubscriptionsForReport(_floodReportSourceId, _cts.Token)
+            : await floodReportSourceRepository.EnableOwnContactSubscriptionForReport(_floodReportSourceId, userId!, _cts.Token);
 
         if (!enableSubscriptionsResult.IsSuccess)
         {
@@ -141,6 +251,11 @@ public partial class Summary(
             {
                 foreach (var subscriptionRecord in contactRecord.SubscribeRecords)
                 {
+                    if (!hasMfa && !SubscriptionAccess.IsOwnContact(user, contactRecord, subscriptionRecord))
+                    {
+                        continue;
+                    }
+
                     if (!subscriptionRecord.IsSubscribed || !subscriptionRecord.IsEmailVerified)
                     {
                         // Don't send email if not subscribed or email not verified

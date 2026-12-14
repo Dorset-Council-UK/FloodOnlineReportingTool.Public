@@ -71,12 +71,11 @@ public partial class Update(
     {
         _messageStore.Clear();
 
-        if (!_editContext.Validate())
+        var isValid = await _editContext.ValidateAsync(_cts.Token);
+        if (isValid)
         {
-            return;
+            await UpdateFloodReportSource();
         }
-
-        await UpdateFloodReportSource();
     }
 
     private async Task UpdateFloodReportSource()

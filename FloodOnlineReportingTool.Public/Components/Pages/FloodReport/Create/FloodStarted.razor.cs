@@ -102,8 +102,9 @@ public partial class FloodStarted(
                 // Note: Can't use Model.StartDate.Year as it is currently designed as read only
             }
         }
-        
-        if (_editContext.Validate())
+
+        var isValid = await _editContext.ValidateAsync(_cts.Token);
+        if (isValid)
         {
             await OnValidSubmit();
         }
