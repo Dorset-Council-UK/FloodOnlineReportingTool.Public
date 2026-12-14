@@ -16,7 +16,7 @@ partial class PublicDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20260826164758_UpdateColumnSizes";
+    public override string LastMigrationId => "20261214120152_Initial";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1521,14 +1521,14 @@ partial class PublicDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("HasKnownProblems")
                     .HasColumnType("boolean");
 
+                b.Property<bool>("HasPeakDepth")
+                    .HasColumnType("boolean");
+
                 b.Property<string>("HistoryOfFloodingDetails")
                     .HasMaxLength(200)
                     .HasColumnType("character varying(200)");
 
                 b.Property<Guid>("HistoryOfFloodingId")
-                    .HasColumnType("uuid");
-
-                b.Property<Guid>("IsPeakDepthKnownId")
                     .HasColumnType("uuid");
 
                 b.Property<string>("KnownProblemDetails")
@@ -1545,12 +1545,6 @@ partial class PublicDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("OtherAction")
                     .HasMaxLength(150)
                     .HasColumnType("character varying(150)");
-
-                b.Property<int?>("PeakInsideCentimetres")
-                    .HasColumnType("integer");
-
-                b.Property<int?>("PeakOutsideCentimetres")
-                    .HasColumnType("integer");
 
                 b.Property<Guid>("PropertyInsuredId")
                     .HasColumnType("uuid");
@@ -1593,8 +1587,6 @@ partial class PublicDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("FloodlineId");
 
                 b.HasIndex("HistoryOfFloodingId");
-
-                b.HasIndex("IsPeakDepthKnownId");
 
                 b.HasIndex("PropertyInsuredId");
 
@@ -1706,6 +1698,43 @@ partial class PublicDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("FloodOnlineReportingTool.Database.Models.Investigate.InvestigationPeakDepth", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("CreatedUtc")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("DepthLocation")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
+
+                b.Property<Guid>("InvestigationId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("IsPeakDepthKnownId")
+                    .HasColumnType("uuid");
+
+                b.Property<int?>("PeakCentimetres")
+                    .HasColumnType("integer");
+
+                b.Property<DateTimeOffset?>("UpdatedUtc")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.HasIndex("InvestigationId");
+
+                b.HasIndex("IsPeakDepthKnownId");
+
+                b.ToTable("InvestigationPeakDepths", "fortpublic", t =>
+                    {
+                        t.HasComment("Investigations peak depths");
+                    });
+            });
+
         modelBuilder.Entity("FloodOnlineReportingTool.Database.Models.Investigate.InvestigationServiceImpact", b =>
             {
                 b.Property<Guid>("InvestigationId")
@@ -1747,14 +1776,18 @@ partial class PublicDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid");
 
+                b.Property<string>("BlobName")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("ContentType")
+                    .IsRequired()
+                    .HasColumnType("text");
+
                 b.Property<Guid?>("FloodReportSourceId")
                     .HasColumnType("uuid");
 
                 b.Property<string>("Title")
-                    .HasColumnType("text");
-
-                b.Property<string>("URL")
-                    .IsRequired()
                     .HasColumnType("text");
 
                 b.Property<DateTimeOffset?>("UploadDateUtc")
@@ -2774,12 +2807,6 @@ partial class PublicDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
 
-                b.HasOne("FloodOnlineReportingTool.Database.Models.Status.RecordStatus", "IsPeakDepthKnown")
-                    .WithMany()
-                    .HasForeignKey("IsPeakDepthKnownId")
-                    .OnDelete(DeleteBehavior.Cascade)
-                    .IsRequired();
-
                 b.HasOne("FloodOnlineReportingTool.Database.Models.Status.RecordStatus", "PropertyInsured")
                     .WithMany()
                     .HasForeignKey("PropertyInsuredId")
@@ -2823,8 +2850,6 @@ partial class PublicDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Floodline");
 
                 b.Navigation("HistoryOfFlooding");
-
-                b.Navigation("IsPeakDepthKnown");
 
                 b.Navigation("PropertyInsured");
 
@@ -2926,6 +2951,23 @@ partial class PublicDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
 
                 b.Navigation("FloodMitigation");
+            });
+
+        modelBuilder.Entity("FloodOnlineReportingTool.Database.Models.Investigate.InvestigationPeakDepth", b =>
+            {
+                b.HasOne("FloodOnlineReportingTool.Database.Models.Investigate.Investigation", null)
+                    .WithMany("PeakDepths")
+                    .HasForeignKey("InvestigationId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("FloodOnlineReportingTool.Database.Models.Status.RecordStatus", "IsPeakDepthKnown")
+                    .WithMany()
+                    .HasForeignKey("IsPeakDepthKnownId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("IsPeakDepthKnown");
             });
 
         modelBuilder.Entity("FloodOnlineReportingTool.Database.Models.Investigate.InvestigationServiceImpact", b =>
@@ -3036,6 +3078,8 @@ partial class PublicDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Entries");
 
                 b.Navigation("HelpReceived");
+
+                b.Navigation("PeakDepths");
 
                 b.Navigation("ServiceImpacts");
 
