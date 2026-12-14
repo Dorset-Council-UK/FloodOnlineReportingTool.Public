@@ -20,6 +20,12 @@ builder.AddKeyVaults();
 // Configure all the options.
 var gisOptions = builder.AddOptions_Required<GISOptions>(GISOptions.SectionName);
 var azureBlobStorageOptions = builder.AddOptions_Required<AzureBlobStorageOptions>(AzureBlobStorageOptions.SectionName);
+builder.Services.AddOptions<PublicSiteOptions>()
+    .Bind(builder.Configuration.GetRequiredSection(PublicSiteOptions.SectionName))
+    .Validate(options => options.BaseUrl is { IsAbsoluteUri: true } url
+        && url.Scheme == Uri.UriSchemeHttps && url.PathAndQuery == "/" && url.Fragment == "",
+        "PublicSite:BaseUrl must be an HTTPS host URL without a path, query string or fragment.")
+    .ValidateOnStart();
 
 // Configure authentication 
 var identityOptions = builder.AddOptions_Required<MicrosoftIdentityOptions>(Constants.AzureAd);
