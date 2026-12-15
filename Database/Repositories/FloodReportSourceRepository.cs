@@ -469,7 +469,6 @@ public class FloodReportSourceRepository(
         if (statusId == RecordStatusIds.ActionNeeded)
         {
             var owners = floodReportSource.ContactRecords
-                            .Where(contact => !string.IsNullOrWhiteSpace(contact.ContactUserId))
                             .SelectMany(contact => contact.SubscribeRecords)
                             .Where(subscription => subscription.IsRecordOwner)
                             .Take(2)
