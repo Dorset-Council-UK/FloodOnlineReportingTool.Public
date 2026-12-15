@@ -21,7 +21,7 @@ public class FloodReportSourceRepository(
     ICommonRepository commonRepository,
     IOptions<GISOptions> options,
     IDbContextFactory<PublicDbContext> contextFactory,
-    IInvestigationRequestEmailSender investigationRequestEmailSender
+    IGovNotifyEmailSender govNotifyEmailSender
 ) : IFloodReportSourceRepository
 {
     private readonly GISOptions _gisOptions = options.Value;
@@ -487,7 +487,7 @@ public class FloodReportSourceRepository(
 
             var owner = owners[0];
 
-            await investigationRequestEmailSender.SendInvestigationRequestNotification(
+            await govNotifyEmailSender.SendInvestigationRequestNotification(
                 floodReportSource.Reference,
                 owner.ContactName,
                 owner.EmailAddress,
