@@ -129,8 +129,6 @@ Example public secrets file:
     "ContainerName": "YourContainerName"
   },
   "GIS": {
-    "BaseUrl": "https://your-public-host/",
-    "PathBase": "report-flooding",
     "ApiKey": "YourApiKey",
     "AddressSearchUrl": "YourAddressUrl",
     "NearestAddressesUrl": "YourNearestAddressUrl",
