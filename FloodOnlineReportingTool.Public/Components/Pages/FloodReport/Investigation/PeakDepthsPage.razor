@@ -3,7 +3,9 @@
 
 <PageTitle>@Title</PageTitle>
 
-<h1>Peak depths</h1>
+<GdsBackLink Href="@PreviousPage?.Url" />
+
+<GdsHeading Level="1">Peak depths</GdsHeading>
 
 @if (_isLoading)
 {
@@ -50,6 +52,7 @@ else
     <p>
         <GdsButton IsSubmit="false"
                    OnClick="BeginAddPeakDepth"
+                   AdditionalCssClasses="govuk-button--secondary"
                    Text="Add Peak Depth" />
     </p>
 }
@@ -61,8 +64,11 @@ else
                       OnCancel="CloseForm" />
 }
 
-<p>
-    <GdsButton IsSubmit="false"
-               OnClick="OnContinue"
-               Text="Continue" />
-</p>
+@if (!_isFormOpen)
+{
+    <p>
+        <GdsButton IsSubmit="false"
+        OnClick="OnContinue"
+        Text="Continue" />
+    </p>
+}

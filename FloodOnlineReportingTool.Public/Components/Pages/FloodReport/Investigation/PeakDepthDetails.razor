@@ -62,15 +62,21 @@
             </GdsFieldsetGroup>
         </GdsFormGroup>
 
-        <div class="govuk-button-group">
+  
+          <GdsGridRow>
+        <GdsGridColumn Width="GdsGridColumnWidth.TwoThirds">
             <GdsButton IsSubmit="true"
                        PreventDoubleClick="true"
                        Text="@(Editing ? "Save changes" : "Save")" />
-
+     </GdsGridColumn>
+        <GdsGridColumn Width="GdsGridColumnWidth.OneThird">
             <GdsButton IsSubmit="false"
-                       CssClass="govuk-button--secondary"
+                       AdditionalCssClasses="govuk-button--secondary"
                        OnClick="HandleCancel"
                        Text="Cancel" />
-        </div>
+
+            </GdsGridColumn>
+        </GdsGridRow>
+     
     </EditForm>
 </section>
