@@ -13,7 +13,6 @@ namespace FloodOnlineReportingTool.Public.Services;
 internal class GovNotifyEmailSender(
     ILogger<GovNotifyEmailSender> logger,
     IOptions<GovNotifyOptions> options,
-    IOptions<PublicSiteOptions> publicSiteOptions,
     IOptions<GISOptions> gisOptions,
     IWebHostEnvironment environment,
     NotificationClient notificationClient,
@@ -21,7 +20,7 @@ internal class GovNotifyEmailSender(
 ) : IGovNotifyEmailSender
 {
     private readonly GovNotifyOptions _govNotifyOptions = options.Value;
-    private readonly Uri _publicSiteBaseUrl = new(publicSiteOptions.Value.BaseUrl, $"{gisOptions.Value.PathBase.Trim('/')}/");
+    private readonly Uri _publicSiteBaseUrl = new(gisOptions.Value.BaseUrl, $"{gisOptions.Value.PathBase.Trim('/')}/");
 
     /// <summary>
     ///     <para>Send an email to the specified email address via GovNotify.</para>

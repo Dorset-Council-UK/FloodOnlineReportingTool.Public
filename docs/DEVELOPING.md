@@ -91,10 +91,10 @@ For an example see `Example secrets file` below.
 
 ### Public site URL
 
-Set `PublicSite__BaseUrl` for each Azure Web App and in your local environment or launch profile. Use the public HTTPS host with a trailing slash and no application path:
+Set `GIS__BaseUrl` for each Azure Web App and in your local environment or launch profile. Use the public HTTPS host with a trailing slash and no application path:
 
 ```text
-PublicSite__BaseUrl=https://your-public-host/
+GIS__BaseUrl=https://your-public-host/
 ```
 
 Email links automatically append `GIS:PathBase`; leave it blank when hosting at the root. Missing or invalid URL configuration prevents startup.
@@ -129,6 +129,8 @@ Example public secrets file:
     "ContainerName": "YourContainerName"
   },
   "GIS": {
+    "BaseUrl": "https://your-public-host/",
+    "PathBase": "report-flooding",
     "ApiKey": "YourApiKey",
     "AddressSearchUrl": "YourAddressUrl",
     "NearestAddressesUrl": "YourNearestAddressUrl",
