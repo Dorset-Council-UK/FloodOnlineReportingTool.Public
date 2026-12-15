@@ -47,7 +47,7 @@ public partial class SelectPostcode(
             // Set any previously entered data
             var createExtraData = await GetCreateExtraData();
             Model.Postcode = createExtraData.Postcode;
-            Model.PostcodeKnown = createExtraData.Postcode != null;
+            Model.PostcodeKnown = createExtraData.Postcode is not null ? true : null;
 
             _isLoading = false;
             StateHasChanged(); 
