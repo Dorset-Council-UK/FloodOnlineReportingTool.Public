@@ -59,12 +59,14 @@ internal static class StringExtensions
             MeasurementDisplayType.Centimetres => 
                 measurementInCentimetres switch
                 {
+                    0 => "less than 1 centimetre",
                     1 => "1 centimetre",
                     _ => $"{measurementInCentimetres} centimetres"
                 },
             MeasurementDisplayType.MetresAndCentimetres =>
                 measurementInCentimetres switch
                 {
+                    0 => "less than 1 centimetre",
                     1 => "1 centimetre",
                     < 100 => $"{measurementInCentimetres} centimetres",
                     100 => $"1 metre",
@@ -77,12 +79,14 @@ internal static class StringExtensions
             MeasurementDisplayType.Inches =>
                 measurementInInches switch
                 {
+                    0 => "less than an inch",
                     1 => "1 inch",
                     _ => $"{measurementInInches} inches"
                 },
             MeasurementDisplayType.FeetAndInches => 
                 measurementInInches switch
                 {
+                    0 => "less than an inch",
                     1 => "1 inch",
                     < 12 => $"{measurementInInches} inches",
                     12 => $"1 foot",

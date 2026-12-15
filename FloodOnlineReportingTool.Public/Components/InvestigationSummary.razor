@@ -66,30 +66,13 @@
 
     @if (ShowPeakDepth)
     {
-        if (_isPeakDepthKnown)
-        {
-            <div class="govuk-summary-list__row">
-                <dt class="govuk-summary-list__key govuk-!-width-one-quarter govuk-!-padding-right-1">Peak water depth inside</dt>
-                <SummaryListValue>
-                    @_peakDepthInsideMessage
-                </SummaryListValue>
-            </div>
-            <div class="govuk-summary-list__row">
-                <dt class="govuk-summary-list__key govuk-!-width-one-quarter govuk-!-padding-right-1">Peak water depth outside</dt>
-                <SummaryListValue>
-                    @_peakDepthOutsideMessage
-                </SummaryListValue>
-            </div>
-        }
-        else
-        {
-            <div class="govuk-summary-list__row">
-                <dt class="govuk-summary-list__key govuk-!-width-one-quarter govuk-!-padding-right-1">Peak water depth</dt>
-                <SummaryListValue>
-                    @_peakDepthNotKnownMessage
-                </SummaryListValue>
-            </div>
-        }
+        <div class="govuk-summary-list__row">
+            <dt class="govuk-summary-list__key govuk-!-width-one-quarter govuk-!-padding-right-1">Number of peak depths</dt>
+            <SummaryListValue>
+                @_peakDepths
+            </SummaryListValue>
+        </div>
+
     }
 
     @if (ShowServiceImpacts)

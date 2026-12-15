@@ -31,10 +31,6 @@ public partial class SelectPostcode(
     private EditContext editContext = default!;
     private readonly CancellationTokenSource _cts = new();
     private bool _isLoading = true;
-    private IReadOnlyCollection<GdsOptionItem<bool>> _postcodeKnownOptions = [
-        new("postcode-known-yes", "Yes", value: true),
-        new("postcode-known-no", "No", value: false),
-    ];
 
     protected override void OnInitialized()
     {
@@ -51,11 +47,7 @@ public partial class SelectPostcode(
             // Set any previously entered data
             var createExtraData = await GetCreateExtraData();
             Model.Postcode = createExtraData.Postcode;
-            if (Model.Postcode != null)
-            {
-                Model.PostcodeKnown = true;
-                _postcodeKnownOptions.Single(o => o.Value).Selected = true;
-            }
+            Model.PostcodeKnown = createExtraData.Postcode is not null ? true : null;
 
             _isLoading = false;
             StateHasChanged(); 
