@@ -10,7 +10,7 @@ using System.Security.Claims;
 
 namespace FloodOnlineReportingTool.Public.Services;
 
-public class GovNotifyEmailSender(
+internal class GovNotifyEmailSender(
     ILogger<GovNotifyEmailSender> logger,
     IOptions<GovNotifyOptions> options,
     IOptions<PublicSiteOptions> publicSiteOptions,

@@ -17,7 +17,6 @@ builder.AddServiceDefaults();
 // Services
 builder.Services
     .AddScoped<ICommonRepository, CommonRepository>()
-    .AddScoped<IGovNotifyEmailSender, GovNotifyEmailSender>()   
     .AddScoped<IFloodReportSourceRepository, FloodReportSourceRepository>()
     .AddScoped<IUserContext, UserContext>()
     .AddScoped<ISubscribeRecordRepository, SubscribeRecordRepository>();
