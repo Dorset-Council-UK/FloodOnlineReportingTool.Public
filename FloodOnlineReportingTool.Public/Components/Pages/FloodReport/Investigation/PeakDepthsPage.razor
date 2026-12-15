@@ -1,26 +1,29 @@
-﻿@page "/floodreport/investigation/peakdepthspage"
+﻿@page "/floodreport/investigation/peakdepths"
 @using FloodOnlineReportingTool.Public.Models.FloodReport.Investigation
 
 <PageTitle>@Title</PageTitle>
 
 <GdsBackLink Href="@PreviousPage?.Url" />
 
-<GdsHeading Level="1">Peak depths</GdsHeading>
+<GdsHeading Level="1">How deep was the water?</GdsHeading>
+
+<p>Let us know how deep the water got at various locations in and around your property.</p>
+<p>You can add as many measurements as you know, for example, you could add the depth the water reached in your garden and the depth it reached inside the house.</p>
+<p>You may be able to measure the depth from a tide mark on a wall.</p>
+
 
 @if (_isLoading)
 {
-    <p>Loading peak depths...</p>
+    <p>Loading peak water depths...</p>
 }
 else if (_model.PeakDepths.Count > 0)
 {
-    <p>@_model.PeakDepths.Count @( _model.PeakDepths.Count == 1 ? "item" : "items" ) found</p>
-
     <GdsTable T="PeakDepthDetailsViewModel"
               Items="_model.PeakDepths"
               Density="GdsTableDensity.SmallTextUntilTablet">
         <HeaderContent>
             <GdsTableTh>Depth location</GdsTableTh>
-            <GdsTableTh>Depth</GdsTableTh>
+            <GdsTableTh>Peak depth</GdsTableTh>
             <GdsTableTh>Actions</GdsTableTh>
         </HeaderContent>
         <RowTemplate Context="item">
@@ -44,7 +47,7 @@ else if (_model.PeakDepths.Count > 0)
 }
 else
 {
-    <p>No items found</p>
+    <p>No water depths have been added yet.</p>
 }
 
 @if (!_isFormOpen)

@@ -8,16 +8,11 @@
         <FluentValidationValidator />
         <GdsErrorSummary />
 
-        <GdsHint>
-            <div>You will have the option to add a maximum depth for a particular location.</div>
-            <div>You may be able to measure the depth from a tide mark on a wall.</div>
-        </GdsHint>
-
         <GdsErrorMessage />
 
         <GdsFormGroup>
             <GdsLabel Text="Describe the location of the depth" />
-            <GdsHint>Be as succinct as possible. Example: Kitchen facing back garden with drain</GdsHint>
+            <GdsHint>Be as descriptive as possible. Example: Kitchen facing back garden with drain</GdsHint>
             <InputText id="depthLocation"
                        class="govuk-input"
                        @bind-Value="_draft.DepthLocation" />
@@ -35,7 +30,7 @@
 
                     <GdsRadioConditional Id="conditional-depth-known">
                         <GdsFormGroup>
-                            <GdsLabel Text="What is the depth?" />
+                            <GdsLabel Text="What was the depth?" />
                             <GdsHint>Total centimetres, Example: 5</GdsHint>
                             <GdsErrorMessage />
 
@@ -62,21 +57,15 @@
             </GdsFieldsetGroup>
         </GdsFormGroup>
 
-  
-          <GdsGridRow>
-        <GdsGridColumn Width="GdsGridColumnWidth.TwoThirds">
-            <GdsButton IsSubmit="true"
-                       PreventDoubleClick="true"
-                       Text="@(Editing ? "Save changes" : "Save")" />
-     </GdsGridColumn>
-        <GdsGridColumn Width="GdsGridColumnWidth.OneThird">
-            <GdsButton IsSubmit="false"
-                       AdditionalCssClasses="govuk-button--secondary"
-                       OnClick="HandleCancel"
-                       Text="Cancel" />
+        <GdsButton IsSubmit="true"
+                    PreventDoubleClick="true"
+                    Text="@(Editing ? "Save changes" : "Save")" />
 
-            </GdsGridColumn>
-        </GdsGridRow>
+        <GdsButton IsSubmit="false"
+                    AdditionalCssClasses="govuk-button--secondary"
+                    OnClick="HandleCancel"
+                    Text="Cancel" />
+
      
     </EditForm>
 </section>

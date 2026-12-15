@@ -54,9 +54,7 @@ public partial class PeakDepthsPage(
 
         var investigation = await GetInvestigationAsync();
 
-        PreviousPage = investigation.WarningSources.Contains(FloodMitigationIds.FloodlineWarning)
-            ? InvestigationPages.Floodline
-            : InvestigationPages.WarningSources;
+        PreviousPage = InvestigationPages.InternalWhen;
 
         _model.PeakDepths = investigation.InvestigationPeakDepths?
             .Select(depth => new PeakDepthDetailsViewModel
