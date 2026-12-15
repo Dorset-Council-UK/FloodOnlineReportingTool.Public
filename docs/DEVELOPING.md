@@ -89,6 +89,18 @@ For an example see `Example secrets file` below.
 
 ## User Secrets and Configuration
 
+### Public site URL
+
+Set `GIS__BaseUrl` for each Azure Web App and in your local environment or launch profile. Use the public HTTPS host with a trailing slash and no application path:
+
+```text
+GIS__BaseUrl=https://your-public-host/
+```
+
+Email links automatically append `GIS:PathBase`; leave it blank when hosting at the root. Missing or invalid URL configuration prevents startup.
+
+### User secrets
+
 You must set up user secrets for development. Run the following command in the terminal within the project folder:
 - Using Visual Studio:
 

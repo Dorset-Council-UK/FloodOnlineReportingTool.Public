@@ -1,11 +1,13 @@
 ﻿using FloodOnlineReportingTool.Contracts;
 using FloodOnlineReportingTool.Contracts.Shared;
 using FloodOnlineReportingTool.Database.DbContexts;
+using FloodOnlineReportingTool.Database.Models.Contact.Subscribe;
 using FloodOnlineReportingTool.Database.Models.Eligibility;
 using FloodOnlineReportingTool.Database.Models.Flood;
 using FloodOnlineReportingTool.Database.Models.Messaging;
 using FloodOnlineReportingTool.Database.Models.ResultModels;
 using FloodOnlineReportingTool.Database.Options;
+using FloodOnlineReportingTool.Database.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -18,7 +20,8 @@ public class FloodReportSourceRepository(
     ILogger<FloodReportSourceRepository> logger,
     ICommonRepository commonRepository,
     IOptions<GISOptions> options,
-    IDbContextFactory<PublicDbContext> contextFactory
+    IDbContextFactory<PublicDbContext> contextFactory,
+    IGovNotifyEmailSender govNotifyEmailSender
 ) : IFloodReportSourceRepository
 {
     private readonly GISOptions _gisOptions = options.Value;
@@ -447,6 +450,8 @@ public class FloodReportSourceRepository(
 
         // Find the users flood report source
         var floodReportSource = await context.FloodReportSources
+            .Include(frs => frs.ContactRecords)
+                .ThenInclude(cr => cr.SubscribeRecords)
             .IgnoreAutoIncludes()
             .FirstOrDefaultAsync(frs => frs.Reference == reference, ct);
 
@@ -460,6 +465,55 @@ public class FloodReportSourceRepository(
 
         context.Update(floodReportSource);
         await context.SaveChangesAsync(ct);
+   
+        if (statusId == RecordStatusIds.ActionNeeded)
+        {
+            var owners = floodReportSource.ContactRecords
+                            .SelectMany(contact => contact.SubscribeRecords)
+                            .Where(subscription => subscription.IsRecordOwner)
+                            .Take(2)
+                            .ToArray();
+
+            if (owners.Length != 1 || string.IsNullOrWhiteSpace(owners[0].EmailAddress))
+            {
+                logger.LogWarning(
+                    "Cannot send investigation request: report {Reference} does not have exactly one owner with an email address.",
+                    reference);
+
+                return Result<FloodReportSource?>.Failure(
+                    ["The status was updated, but the report owner could not be identified for notification."]);
+            }
+
+            var owner = owners[0];
+
+            await govNotifyEmailSender.SendInvestigationRequestNotification(
+                floodReportSource.Reference,
+                owner.ContactName,
+                owner.EmailAddress,
+                floodReportSource.Id,
+                floodReportSource.CreatedUtc
+            );
+
+            var carbonCopies = floodReportSource.ContactRecords
+                            .Where(contact => !string.IsNullOrWhiteSpace(contact.ContactUserId))
+                            .SelectMany(contact => contact.SubscribeRecords)
+                            .Where(subscription => subscription.IsRecordOwner == false)
+                            .Take(2)
+                            .ToArray();
+
+            if (carbonCopies.Length > 0)
+            {
+                // TODO - Do we need to send carbon copies here?
+                //await govNotifyEmailSender.SendInvestigationRequestNotificationCarbonCopy(
+                //    floodReportSource.Reference,
+                //    carbonCopies.Select(cc => cc.EmailAddress).ToArray(),
+                //    floodReportSource.Id,
+                //    floodReportSource.CreatedUtc
+                //);
+
+            }
+
+        }
 
         logger.LogInformation("Updated flood report source for reference {Reference}", reference);
         return Result<FloodReportSource?>.Success(floodReportSource);

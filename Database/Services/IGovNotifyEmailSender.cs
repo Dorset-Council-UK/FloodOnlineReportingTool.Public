@@ -1,4 +1,4 @@
-﻿namespace FloodOnlineReportingTool.Public.Services;
+﻿namespace FloodOnlineReportingTool.Database.Services;
 
 public interface IGovNotifyEmailSender
 {
