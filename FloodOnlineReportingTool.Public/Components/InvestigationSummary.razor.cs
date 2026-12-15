@@ -37,9 +37,8 @@ public partial class InvestigationSummary : IAsyncDisposable
     [Parameter]
     public bool ShowPeakDepth { get; set; } = true;
     private bool _isPeakDepthKnown;
-    private string? _peakDepthInsideMessage;
-    private string? _peakDepthOutsideMessage;
-    private string? _peakDepthNotKnownMessage;
+    private string? _peakDepths;
+
 
     [Parameter]
     public bool ShowServiceImpacts { get; set; } = true;
@@ -97,7 +96,7 @@ public partial class InvestigationSummary : IAsyncDisposable
         GetDamagedVehicles();
         GetInternalHow();
         GetInternalWhen();
-        GetPeakDepth();
+        GetNumberOfPeakDepths();
         GetServiceImpact();
         GetCommunityImpact();
         GetBlockages();
@@ -112,6 +111,15 @@ public partial class InvestigationSummary : IAsyncDisposable
         GetFloodlineWarnings();
     }
 
+    private void GetNumberOfPeakDepths()
+    {
+        _peakDepths = Entity.PeakDepths.Count switch
+        {
+            0 => null,
+            1 => "1 peak depth was recorded",
+            _ => $"{Entity.PeakDepths.Count} peak depths were recorded"
+        };
+    }
 
     private void GetWaterSpeed()
     {
@@ -142,42 +150,7 @@ public partial class InvestigationSummary : IAsyncDisposable
         => PopulateLabel(IsInternal && ShowInternalWhen, ref _internalWhen, e => e.WhenWaterEnteredKnown?.Text);
 
 
-    private void GetPeakDepth()
-    {
-        //TODO: Outside depth, due to needing a map to display. 
 
-        // Reset all peak depth fields
-        _isPeakDepthKnown = false;
-        _peakDepthNotKnownMessage = null;
-        _peakDepthInsideMessage = null;
-        _peakDepthOutsideMessage = null;
-
-        if (!ShowPeakDepth)
-        {
-            return;
-        }
-
-        if(Entity.IsPeakDepthKnownId == Database.Models.Status.RecordStatusIds.Yes)
-        {
-            _isPeakDepthKnown = true;
-
-            _peakDepthInsideMessage = CreatePeakDepthMessage(Entity.PeakInsideCentimetres);
-            _peakDepthOutsideMessage = CreatePeakDepthMessage(Entity.PeakOutsideCentimetres);
-        }
-        else if(Entity.IsPeakDepthKnownId == Database.Models.Status.RecordStatusIds.No)
-        {
-            _peakDepthNotKnownMessage = "Not known";
-        }
-        else
-        {
-            _peakDepthNotKnownMessage = Unknown;
-        }
-
-
-        string CreatePeakDepthMessage(int? depthInCentimetres)
-            => $@"{depthInCentimetres.ConvertMeasurementToDisplayString(StringExtensions.MeasurementDisplayType.MetresAndCentimetres)}
-                 ({depthInCentimetres.ConvertMeasurementToDisplayString(StringExtensions.MeasurementDisplayType.FeetAndInches)})";
-    }
 
 
     private void GetServiceImpact()
