@@ -9,6 +9,7 @@
 <h1 class="govuk-heading-xl">@GeneralPages.Test.Title</h1>
 
 <AuthorizeView Policy="@PolicyNames.Admin">
+    <Authorized>
     @* General information *@
     <div class="govuk-!-margin-bottom-6">
         <div class="govuk-summary-card">
@@ -589,23 +590,31 @@
                     <div class="govuk-summary-list__row">
                         <dt class="govuk-summary-list__key">Test extra info notification</dt>
                         <dd class="govuk-summary-list__value">
-                            
+                            <label class="govuk-label" for="request-more-reference">Flood report reference</label>
+                            <input id="request-more-reference" class="govuk-input" @bind="_requestMoreReference" aria-describedby="request-more-hint" />
+                            <div id="request-more-hint" class="govuk-hint">This changes the report status and sends an email to its owner. Repeating the action sends another email.</div>
+                            @if (_requestMoreMessage is not null)
+                            {
+                                <p class="@(_requestMoreFailed ? "govuk-error-message" : "govuk-body")" role="@(_requestMoreFailed ? "alert" : "status")">@_requestMoreMessage</p>
+                            }
                         </dd>
                         <dd class="govuk-summary-list__actions">
-                            @if (!string.IsNullOrWhiteSpace(_notificationTestEmailAddress) && _notificationHasTestNotification)
-                            {
-                                <ul class="govuk-summary-list__actions-list">
-                                    <li class="govuk-summary-list__actions-list-item">
-                                        <GdsLink Href="" PreventDefault OnClick="Notifcation_RequestMoreSendTest" draggable="false">
-                                            Send<span class="govuk-visually-hidden"> test request more info notification</span>
-                                        </GdsLink>
-                                    </li>
-                                </ul>
-                            }
+                            <GdsButton IsSubmit="false" PreventDoubleClick OnClick="Notifcation_RequestMoreSendTest" Text="Update status and send" />
                         </dd>
                     </div>
                 </dl>
             </div>
         </div>
     </div>
+    </Authorized>
+    <NotAuthorized>
+        @if (context.User.Identity?.IsAuthenticated == true && context.User.IsInRole(RoleNames.Admin) && !MfaAccess.HasMfa(context.User))
+        {
+            <RedirectToMfa />
+        }
+        else
+        {
+            <RedirectToAccessDenied />
+        }
+    </NotAuthorized>
 </AuthorizeView>

@@ -1,4 +1,7 @@
 ﻿using FloodOnlineReportingTool.Public.Options;
+using FloodOnlineReportingTool.Database.Options;
+using FloodOnlineReportingTool.Database.Services;
+using FloodOnlineReportingTool.Public.Models.Order;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.Options;
 using Notify.Client;
@@ -10,12 +13,14 @@ namespace FloodOnlineReportingTool.Public.Services;
 internal class GovNotifyEmailSender(
     ILogger<GovNotifyEmailSender> logger,
     IOptions<GovNotifyOptions> options,
+    IOptions<GISOptions> gisOptions,
     IWebHostEnvironment environment,
     NotificationClient notificationClient,
     AuthenticationStateProvider authenticationStateProvider
 ) : IGovNotifyEmailSender
 {
     private readonly GovNotifyOptions _govNotifyOptions = options.Value;
+    private readonly Uri _publicSiteBaseUrl = new(gisOptions.Value.BaseUrl, $"{gisOptions.Value.PathBase.Trim('/')}/");
 
     /// <summary>
     ///     <para>Send an email to the specified email address via GovNotify.</para>
@@ -32,21 +37,6 @@ internal class GovNotifyEmailSender(
         logger.LogInformation("Email sent with GovNotify response ID {ResponseId}", response.id);
 
         return response.id;
-    }
-
-    private string PublicReportsUrl()
-    {
-        if (environment.IsDevelopment())
-        {
-            return "https://localhost:7112/floodriskmanagement";
-        }
-
-        if (environment.IsStaging())
-        {
-            return "https://gi-staging.dorsetcouncil.gov.uk/floodriskmanagement";
-        }
-
-        return "https://gi.dorsetcouncil.gov.uk/floodriskmanagement";
     }
 
     private string DorsetExplorerUrl(int zoom, double easting, double northing)
@@ -98,7 +88,7 @@ internal class GovNotifyEmailSender(
             { "display_name", contactDisplayName },
             { "contactEmail", contactEmail },
             { "record_reference", recordReference },
-            { "edit_url", $"[edit your report]({PublicReportsUrl()}/flood-event/{recordReference})" },
+            { "edit_url", $"[edit your report]({new Uri(_publicSiteBaseUrl, $"{FloodReportPages.Details.Url}/{Uri.EscapeDataString(recordReference)}").AbsoluteUri})" },
             { "flood_location_url", $"[on Dorset Explorer]({DorsetExplorerUrl(17, easting, northing)})" },
             { "location_description", locationDescription},
             { "report_date", reportDate.GdsReadable() },
@@ -120,7 +110,7 @@ internal class GovNotifyEmailSender(
             { "display_name", contactDisplayName },
             { "contactEmail", contactEmail },
             { "record_reference", recordReference },
-            { "edit_url", $"[edit your report]({PublicReportsUrl()}/flood-event/{recordReference})" },
+            { "edit_url", $"[edit your report]({new Uri(_publicSiteBaseUrl, $"{FloodReportPages.Details.Url}/{Uri.EscapeDataString(recordReference)}").AbsoluteUri})" },
             { "flood_location_url", $"[on Dorset Explorer]({DorsetExplorerUrl(17, easting, northing)})" },
             { "location_description", locationDescription},
             { "report_date", reportDate.GdsReadable() },
@@ -145,7 +135,7 @@ internal class GovNotifyEmailSender(
             { "display_name", contactDisplayName },
             { "contactEmail", contactEmail },
             { "record_reference", recordReference },
-            { "investigation_url", $"[Tell us more about the flood]({PublicReportsUrl()}/floodreport/investigation/{recordGuid})" },
+            { "investigation_url", $"[Tell us more about the flood]({new Uri(_publicSiteBaseUrl, $"{InvestigationPages.Home.Url}/{recordGuid:D}").AbsoluteUri})" },
             { "report_date", reportDate.GdsReadable() },
         };
         var emailAddress = contactEmail;

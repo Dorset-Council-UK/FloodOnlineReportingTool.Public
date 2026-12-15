@@ -1,9 +1,22 @@
-﻿#pragma warning disable IDE0130 // Namespace does not match folder structure
+﻿using FloodOnlineReportingTool.Database.Options;
+
+#pragma warning disable IDE0130 // Namespace does not match folder structure
 namespace Microsoft.AspNetCore.Builder;
 #pragma warning restore IDE0130 // Namespace does not match folder structure
 
 internal static class OptionsExtensions
 {
+    public static GISOptions AddGISOptions(this IHostApplicationBuilder builder)
+    {
+        var options = builder.AddOptions_Required<GISOptions>(GISOptions.SectionName);
+        builder.Services.AddOptions<GISOptions>()
+            .Validate(gis => gis.BaseUrl is { IsAbsoluteUri: true } url
+                && url.Scheme == Uri.UriSchemeHttps && url.PathAndQuery == "/" && url.Fragment == "",
+                "GIS:BaseUrl must be an HTTPS host URL without a path, query string or fragment.")
+            .ValidateOnStart();
+        return options;
+    }
+
     public static T? AddOptions_Optional<T>(
         this IHostApplicationBuilder builder, 
         string sectionName
