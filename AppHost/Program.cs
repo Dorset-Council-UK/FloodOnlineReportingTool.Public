@@ -34,11 +34,11 @@ var postgres = builder.AddPostgres("postgres")
 
 var databasePublic = postgres.AddDatabase(ConnectionStringNames.Public);
 
-var migrations = builder.AddProject<Projects.MigrationService>("migrations")
+var migrations = builder.AddDotnetProject("migrations", "../MigrationService/MigrationService.csproj")
     .WithReference(databasePublic)
     .WaitFor(databasePublic);
 
-builder.AddProject<Projects.FloodOnlineReportingTool_Public>("public-web")
+builder.AddDotnetProject("public-web", "../FloodOnlineReportingTool.Public/FloodOnlineReportingTool.Public.csproj")
     .WithDeveloperCertificateTrust(true)
     .WithExternalHttpEndpoints()
     .WithHttpHealthCheck("/health")
@@ -63,7 +63,7 @@ builder.AddProject<Projects.FloodOnlineReportingTool_Public>("public-web")
         }
     });
 
-builder.AddProject<Projects.Messaging>("messaging")
+builder.AddDotnetProject("messaging", "../Messaging/Messaging.csproj")
     .WithReference(databasePublic)
     .WithReference(serviceBus)
     .WithEnvironment("Messaging__TopicSuffix", topicSuffix)
