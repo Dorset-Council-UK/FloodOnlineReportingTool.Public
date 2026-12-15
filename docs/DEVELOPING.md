@@ -97,7 +97,9 @@ Set `PublicSite__BaseUrl` for each Azure Web App and in your local environment o
 PublicSite__BaseUrl=https://your-public-host/
 ```
 
-Email links automatically append `GIS:PathBase`; leave it blank when hosting at the root. Missing or invalid URL configuration prevents startup.
+Email links automatically append `GIS:PathBase`; leave it blank when hosting at the root. Configure the same `PublicSite:BaseUrl` and `GIS:PathBase` in both the web application and messaging worker. Missing or invalid URL configuration prevents startup.
+
+The messaging worker also requires `GovNotify:ApiKey` and `GovNotify:Templates:RequestFullReport` for investigation-request emails. Set these in the worker's user secrets or its configured Key Vault; the web project's user secrets are not shared automatically. Missing values prevent startup. Both hosts use the same Notify client and template format.
 
 ### User secrets
 
@@ -226,6 +228,12 @@ Example messaging secrets file:
   "ConnectionStrings": {
     "FloodReportingPublic": "Host=localhost;Port=5432;Database=YourDatabaseName;Username=YourUserName;Password=YourPassword;Search Path=fortpublic,public",
     "service-bus": "Endpoint=YourEndpoint;SharedAccessKeyName=YourKeyName;SharedAccessKey=YourKey",
+  },
+  "PublicSite": { "BaseUrl": "https://your-public-host/" },
+  "GIS": { "PathBase": "report-flooding" },
+  "GovNotify": {
+    "ApiKey": "YourGovNotifyAPIKey",
+    "Templates": { "RequestFullReport": "TemplateID" }
   },
   "DownstreamApis": {
     "BoundaryApi": {

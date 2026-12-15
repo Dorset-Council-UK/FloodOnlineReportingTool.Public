@@ -1,7 +1,5 @@
 using Azure.Messaging.ServiceBus;
 using FloodOnlineReportingTool.Database.DbContexts;
-using FloodOnlineReportingTool.Database.Repositories;
-using FloodOnlineReportingTool.Database.Services;
 using Messaging;
 using Messaging.Consumers;
 using Microsoft.EntityFrameworkCore;
@@ -14,15 +12,8 @@ builder.AddKeyVaults();
 
 builder.AddServiceDefaults();
 
-// Services
-builder.Services
-    .AddScoped<ICommonRepository, CommonRepository>()
-    .AddScoped<IFloodReportSourceRepository, FloodReportSourceRepository>()
-    .AddScoped<IUserContext, UserContext>()
-    .AddScoped<ISubscribeRecordRepository, SubscribeRecordRepository>();
-
-// Downstream APIs
-builder.Services.AddBoundaryApi(builder.Configuration);
+// Services and downstream APIs
+builder.Services.AddMessagingServices(builder.Configuration);
 
 // Consumers
 builder.Services

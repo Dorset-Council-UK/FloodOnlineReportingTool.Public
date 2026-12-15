@@ -1,8 +1,10 @@
-﻿namespace FloodOnlineReportingTool.Public.Models.Order;
+﻿using FloodOnlineReportingTool.Database.Services;
+
+namespace FloodOnlineReportingTool.Public.Models.Order;
 
 internal static class InvestigationPages
 {
-    private static ReadOnlySpan<char> BaseUrl => "floodreport/investigation";
+    private static ReadOnlySpan<char> BaseUrl => InvestigationRequestEmailSender.InvestigationPath;
 
     public static readonly PageInfo Home = new(BaseUrl, "Flood investigation");
     public static readonly PageInfo Speed = new(BaseUrl, "/speed", "Flood water details");
