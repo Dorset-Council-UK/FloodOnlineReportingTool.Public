@@ -125,15 +125,49 @@ internal sealed class TestService(
                     new(investigationId, FloodDestinationIds.StreamOrWatercourse),
                     new(investigationId, FloodDestinationIds.DitchesAndDrainageChannels),
                 ],
-
+    
                 // Damaged vehicles (RecordStatus)
                 WereVehiclesDamagedId = Database.Models.Status.RecordStatusIds.Yes,
                 NumberOfVehiclesDamaged = 6,
 
                 // Peak depth (RecordStatus)
-                IsPeakDepthKnownId = Database.Models.Status.RecordStatusIds.Yes,
-                PeakInsideCentimetres = 35,
-                PeakOutsideCentimetres = 50,
+                PeakDepths = [
+                    new()
+                    {
+                        InvestigationId = investigationId,
+                        IsPeakDepthKnownId = Database.Models.Status.RecordStatusIds.Yes,
+                        PeakCentimetres = 35,
+                        DepthLocation = "Kitchen",
+                    },
+                    new()
+                    {
+                        InvestigationId = investigationId,
+                        IsPeakDepthKnownId = Database.Models.Status.RecordStatusIds.No,
+                        PeakCentimetres = null,
+                        DepthLocation = "Living Room",
+                    },
+                    new()
+                    {
+                        InvestigationId = investigationId,
+                        IsPeakDepthKnownId = Database.Models.Status.RecordStatusIds.Yes,
+                        PeakCentimetres = 21,
+                        DepthLocation = "Bathroom",
+                    },
+                    new()
+                    {
+                        InvestigationId = investigationId,
+                        IsPeakDepthKnownId = Database.Models.Status.RecordStatusIds.Yes,
+                        PeakCentimetres = 40,
+                        DepthLocation = "Bedroom",
+                    },
+                    new()
+                    {
+                        InvestigationId = investigationId,
+                        IsPeakDepthKnownId = Database.Models.Status.RecordStatusIds.Yes,
+                        PeakCentimetres = 21,
+                        DepthLocation = "Garage",
+                    },
+                ],
 
                 // Service impacts (FloodImpact's)
                 ServiceImpacts = [

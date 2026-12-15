@@ -1,0 +1,77 @@
+﻿@page "/floodreport/investigation/peakdepths"
+@using FloodOnlineReportingTool.Public.Models.FloodReport.Investigation
+
+<PageTitle>@Title</PageTitle>
+
+<GdsBackLink Href="@PreviousPage?.Url" />
+
+<GdsHeading Level="1">How deep was the water?</GdsHeading>
+
+<p>Let us know how deep the water got at various locations in and around your property.</p>
+<p>You can add as many measurements as you know, for example, you could add the depth the water reached in your garden and the depth it reached inside the house.</p>
+<p>You may be able to measure the depth from a tide mark on a wall.</p>
+
+
+@if (_isLoading)
+{
+    <p>Loading peak water depths...</p>
+}
+else if (_model.PeakDepths.Count > 0)
+{
+    <GdsTable T="PeakDepthDetailsViewModel"
+              Items="_model.PeakDepths"
+              Density="GdsTableDensity.SmallTextUntilTablet">
+        <HeaderContent>
+            <GdsTableTh>Depth location</GdsTableTh>
+            <GdsTableTh>Peak depth</GdsTableTh>
+            <GdsTableTh>Actions</GdsTableTh>
+        </HeaderContent>
+        <RowTemplate Context="item">
+            <GdsTableTd Value="@(string.IsNullOrWhiteSpace(item.DepthLocation) ? "-" : item.DepthLocation)" />
+            <GdsTableTd Value="@(item.PeakCentimetresNumber.HasValue ? $"{item.PeakCentimetresNumber} cm" : "-")" />
+            <GdsTableTd>
+                <GdsButton IsSubmit="false"
+                           CssClass="govuk-link"
+                           OnClick="() => BeginEditPeakDepth(item)"
+                           Text="Edit"
+                           aria-label="@($"Edit peak depth {item.DepthLocation ?? "entry"}")" />
+
+                <GdsButton IsSubmit="false"
+                           CssClass="govuk-link"
+                           OnClick="() => RemovePeakDepth(item)"
+                           Text="Remove"
+                           aria-label="@($"Remove peak depth {item.DepthLocation ?? "entry"}")" />
+            </GdsTableTd>
+        </RowTemplate>
+    </GdsTable>
+}
+else
+{
+    <p>No water depths have been added yet.</p>
+}
+
+@if (!_isFormOpen)
+{
+    <p>
+        <GdsButton IsSubmit="false"
+                   OnClick="BeginAddPeakDepth"
+                   AdditionalCssClasses="govuk-button--secondary"
+                   Text="Add Peak Depth" />
+    </p>
+}
+else
+{
+    <PeakDepthDetails Item="_activeItem"
+                      Editing="_isEditing"
+                      OnSave="SavePeakDepth"
+                      OnCancel="CloseForm" />
+}
+
+@if (!_isFormOpen)
+{
+    <p>
+        <GdsButton IsSubmit="false"
+        OnClick="OnContinue"
+        Text="Continue" />
+    </p>
+}
