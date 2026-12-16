@@ -3,7 +3,7 @@
 public sealed class GovNotifyTemplates
 {
     /// <summary>
-    ///     <para>GovNotify template Id under New FORT > Public > ??</para>
+    ///     <para>GovNotify template Id under New FORT > Public > Test Email</para>
     ///     <para>This template is used to send the test notification only</para>
     /// </summary>
     public string? TestNotification { get; init; }
@@ -21,14 +21,14 @@ public sealed class GovNotifyTemplates
     public string? ReportSubmittedCopy { get; init; }
 
     /// <summary>
-    ///     <para>GovNotify template Id under New FORT > Public > ??</para>
+    ///     <para>GovNotify template Id under New FORT > Public > Email Verification Notification</para>
     ///     <para>This template is used whenever an email address is added or changed.</para>
     ///     <para>The recipient is able to verify the email if not added in error and will be given the rights set out in the notification.</para>
     /// </summary>
     public string? VerifyEmailAddress { get; init; }
 
     /// <summary>
-    ///     <para>GovNotify template Id under New FORT > Public > ??</para>
+    ///     <para>GovNotify template Id under New FORT > Public > Email Verification Notification - Link</para>
     ///     <para>This template is used whenever an email address is added or changed and the user is not present.</para>
     ///     <para>The recipient is able to verify the email if not added in error and will be given the rights set out in the notification.</para>
     /// </summary>
@@ -36,7 +36,7 @@ public sealed class GovNotifyTemplates
 
 
     /// <summary>
-    ///     <para>GovNotify template Id under New FORT > Public > ??</para>
+    ///     <para>GovNotify template Id under New FORT > Public > Contact details deleted</para>
     ///     <para>This template is used to let the contact know that their details have been removed.</para>
     /// </summary>
     public string? ConfirmContactDeleted { get; init; }
@@ -83,11 +83,6 @@ public sealed class GovNotifyTemplates
     ///     <para>This template is used to notify the user that their report has been marked for deletion</para>
     /// </summary>
     public string? RecordDeletion { get; init; }
-
-
-
-
-
 
     /// <summary>
     ///     <para>GovNotify template Id under New FORT > Risk Management > New Flood Event (Team)</para>
