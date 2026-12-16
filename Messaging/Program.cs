@@ -13,6 +13,7 @@ var builder = Host.CreateApplicationBuilder(args);
 builder.AddKeyVaults();
 
 builder.AddServiceDefaults();
+builder.AddMessagingOptions();
 
 // Services
 builder.Services
