@@ -34,7 +34,6 @@ public sealed class GovNotifyTemplates
     /// </summary>
     public string? VerifyEmailLinkAddress { get; init; }
 
-
     /// <summary>
     ///     <para>GovNotify template Id under New FORT > Public > Contact details deleted</para>
     ///     <para>This template is used to let the contact know that their details have been removed.</para>
