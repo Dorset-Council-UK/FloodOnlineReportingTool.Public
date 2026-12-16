@@ -19,15 +19,25 @@ public interface IGovNotifyClient
     /// </summary>
     Task<string> SendInvestigationRequestNotification(InvestigationRequestNotification notifiation);
 
-    // Account notifications
-    Task<string> SendEmailVerificationNotification(string emailAddress, bool fromDevelopment, string contactEmail, string contactDisplayName, int? verificationCode, DateTimeOffset verificationExpiryUtc);
-    Task<string> SendEmailVerificationLinkNotification(string emailAddress, bool fromDevelopment, string contactEmail, string contactDisplayName, string requesterName, string verificationLink, DateTimeOffset verificationExpiryUtc);
+    /// <summary>
+    /// Sends a notification email to the contact containing a code to verify their email address
+    /// </summary>
+    Task<string> SendEmailVerificationNotification(EmailVerificationNotification notification);
 
-    // Contact notifications
-    Task<string> SendContactDeletedNotification(string emailAddress, bool fromDevelopment, string contactType, string contactEmail, string contactDisplayName, string recordReference);
+    /// <summary>
+    /// Sends a notification email to the contact containing a link to verify their email address
+    /// </summary>
+    Task<string> SendEmailVerificationLinkNotification(EmailVerificationLinkNotification notification);
 
-    // Test notifications
-    Task<string> SendTestNotification(string emailAddress, bool fromDevelopment, string targetEmail, string testMessage);
+    /// <summary>
+    /// Sends a notification email to the contact confirming that their details have been deleted
+    /// </summary>
+    Task<string> SendContactDeletedNotification(ContactDeletedNotification notification);
+
+    /// <summary>
+    /// Sends a test notification email to the specified email address
+    /// </summary>
+    Task<string> SendTestNotification(TestNotification notification);
 
     /// <summary>
     /// Sends a notification email to the team when a new flood event is created</para>
