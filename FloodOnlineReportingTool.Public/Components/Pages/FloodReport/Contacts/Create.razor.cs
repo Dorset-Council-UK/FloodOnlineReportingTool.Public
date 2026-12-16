@@ -1,10 +1,8 @@
 ﻿using FloodOnlineReportingTool.Contracts.Shared;
-using FloodOnlineReportingTool.Database.Models.Contact;
 using FloodOnlineReportingTool.Database.Models.Contact.Subscribe;
-using FloodOnlineReportingTool.Database.Models.Results;
 using FloodOnlineReportingTool.Database.Repositories;
-using FloodOnlineReportingTool.Database.Services;
-using FloodOnlineReportingTool.Public.Authentication;
+using FloodOnlineReportingTool.GovNotify.Models;
+using FloodOnlineReportingTool.GovNotify.Services;
 using FloodOnlineReportingTool.Public.Models.FloodReport.Contact;
 using FloodOnlineReportingTool.Public.Models.Order;
 using FloodOnlineReportingTool.Public.Services;
@@ -23,8 +21,9 @@ public partial class Create(
     IContactRecordRepository contactRepository,
     ISubscribeRecordRepository subscribeRecordRepository,
     SessionStateService scopedSessionStorage,
-    IGovNotifyEmailSender govNotifyEmailSender,
-    SubscriptionInvitationService invitationService
+    SubscriptionInvitationService invitationService,
+    IGovNotifyClient govNotifyClient,
+    IHostEnvironment environment
 ) : IPageOrder, IAsyncDisposable
 {
     // Public Properties
@@ -240,14 +239,15 @@ public partial class Create(
             SubscribeRecord subscription = generatedSubscribeRecord.Value;
             if (!subscription.IsEmailVerified)
             {
-                var expiry = subscription.VerificationExpiryUtc ?? throw new InvalidOperationException("The contact invitation has no expiry.");
-                var requester = (await AuthenticationState!).User.DisplayName;
-                await govNotifyEmailSender.SendEmailVerificationLinkNotification(
-                    subscription.EmailAddress,
-                    subscription.ContactName,
-                    requester,
-                    invitationService.CreateLink(subscription),
-                    expiry);
+                EmailVerificationLinkNotification notification = new()
+                {
+                    EmailAddress = subscription.EmailAddress,
+                    FromDevelopment = environment.IsDevelopment(),
+                    ContactDisplayName = subscription.ContactName,
+                    RequesterName = (await AuthenticationState!).User.DisplayName,
+                    VerifyLink = new Uri(invitationService.CreateLink(subscription)),
+                };
+                await govNotifyClient.SendEmailVerificationLinkNotification(notification);
             }
         
             logger.LogInformation("Contact information created successfully for report {FloodReportSourceId}", _floodReportSourceId);
