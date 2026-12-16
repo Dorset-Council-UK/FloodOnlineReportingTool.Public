@@ -148,35 +148,38 @@ public sealed class GovNotifyClient(
         return await SendEmail(notification.EmailAddress, templateId, personalisation);
     }
 
-    public async Task<string> SendNewFloodEventTeamNotification(string emailAddress, bool fromDevelopment, string eventReference, string eventUrl, string eventTitle, string eventStatus)
+    public async Task<string> SendNewFloodEventTeamNotification(NewFloodEventTeamNotification notification)
     {
         var templateId = _govNotifyOptions.Templates?.NewFloodEventTeam
             ?? throw new GovNotifyConfigurationException($"Missing Gov Notify template for {nameof(GovNotifyTemplates.NewFloodEventTeam)}");
 
         Dictionary<string, dynamic> personalisation = new(StringComparer.CurrentCulture)
         {
-            { "event_reference", eventReference },
-            { "from_development", fromDevelopment },
-            { "event_url", eventUrl },
-            { "event_title", eventTitle },
-            { "event_status", eventStatus },
+            { "event_reference", notification.EventReference },
+            { "from_development", notification.FromDevelopment },
+            { "event_url", notification.EventUrl },
+            { "event_title", notification.EventTitle },
+            { "event_status", notification.EventStatus },
         };
-        return await SendEmail(emailAddress, templateId, personalisation);
+
+        return await SendEmail(notification.EmailAddress, templateId, personalisation);
     }
 
-    public Task<string> SendNewFloodEventYoursNotification(string emailAddress, bool fromDevelopment, string eventReference, string displayName, string eventUrl)
+    public Task<string> SendNewFloodEventYoursNotification(NewFloodEventYoursNotification notification)
     {
         var templateId = _govNotifyOptions.Templates?.NewFloodEventYours
             ?? throw new GovNotifyConfigurationException($"Missing Gov Notify template for {nameof(GovNotifyTemplates.NewFloodEventYours)}");
 
         Dictionary<string, dynamic> personalisation = new(StringComparer.CurrentCulture)
         {
-            { "event_reference", eventReference },
-            { "from_development", fromDevelopment },
-            { "display_name", displayName },
-            { "event_url", eventUrl },
+            { "from_development", notification.FromDevelopment },
+            { "event_reference", notification.EventReference },
+            { "display_name", notification.DisplayName },
+            { "event_title", notification.EventTitle },
+            { "event_url", notification.EventUrl.AbsoluteUri },
         };
-        return SendEmail(emailAddress, templateId, personalisation);
+
+        return SendEmail(notification.EmailAddress, templateId, personalisation);
     }
 
     public Task<string> SendNewFloodReportTeamNotification(NewFloodReportTeamNotification notification)
