@@ -16,7 +16,7 @@ partial class PublicDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261214120152_Initial";
+    public override string LastMigrationId => "20261216174545_GovNotifyOutbox";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1801,6 +1801,40 @@ partial class PublicDbContextModelSnapshot : ModelSnapshot
                     {
                         t.HasComment("Media items linked to flood reports");
                     });
+            });
+
+        modelBuilder.Entity("FloodOnlineReportingTool.Database.Models.Messaging.GovNotifyMessage", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("Created")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTimeOffset?>("Delivered")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("ErrorReason")
+                    .HasColumnType("text");
+
+                b.Property<string>("Message")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("MessageType")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<int>("Priority")
+                    .HasColumnType("integer");
+
+                b.Property<int>("Status")
+                    .HasColumnType("integer");
+
+                b.HasKey("Id");
+
+                b.ToTable("GovNotifyMessages", "fortpublic");
             });
 
         modelBuilder.Entity("FloodOnlineReportingTool.Database.Models.Messaging.OutboxMessage", b =>
