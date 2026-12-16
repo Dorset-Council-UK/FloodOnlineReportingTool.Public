@@ -32,7 +32,6 @@ public sealed class GovNotifyClient(
         return response.id;
     }
 
-
     public async Task<string> SendReportSubmittedNotification(ReportSubmittedNotification notification)
     {
         var templateId = _govNotifyOptions.Templates?.ReportSubmitted
@@ -90,29 +89,64 @@ public sealed class GovNotifyClient(
         return await SendEmail(notification.EmailAddress, templateId, personalisation);
     }
 
-    public async Task<string> SendEmailVerificationNotification(string emailAddress, bool fromDevelopment, string contactEmail, string contactDisplayName, int? verificationCode, DateTimeOffset verificationExpiryUtc)
+    public async Task<string> SendEmailVerificationNotification(EmailVerificationNotification notification)
     {
+        var templateId = _govNotifyOptions.Templates?.VerifyEmailAddress
+            ?? throw new GovNotifyConfigurationException($"Missing Gov Notify template for {nameof(GovNotifyTemplates.VerifyEmailAddress)}");
 
+        Dictionary<string, dynamic> personalisation = new(StringComparer.CurrentCulture)
+        {
+            { "from_development", notification.FromDevelopment },
+            { "contactDisplayName", notification.ContactDisplayName },
+            { "VerifyCode", notification.VerifyCode },
+        };
+
+        return await SendEmail(notification.EmailAddress, templateId, personalisation);
     }
 
-    public async Task<string> SendEmailVerificationLinkNotification(string emailAddress, bool fromDevelopment, string contactEmail, string contactDisplayName, string requesterName, string verificationLink, DateTimeOffset verificationExpiryUtc)
+    public async Task<string> SendEmailVerificationLinkNotification(EmailVerificationLinkNotification notification)
     {
+        var templateId = _govNotifyOptions.Templates?.VerifyEmailLinkAddress
+            ?? throw new GovNotifyConfigurationException($"Missing Gov Notify template for {nameof(GovNotifyTemplates.VerifyEmailLinkAddress)}");
 
+        Dictionary<string, dynamic> personalisation = new(StringComparer.CurrentCulture)
+        {
+            { "from_development", notification.FromDevelopment },
+            { "contactDisplayName", notification.ContactDisplayName },
+            { "requesterName", notification.RequesterName },
+            { "VerifyLink", notification.VerifyLink },
+        };
+
+        return await SendEmail(notification.EmailAddress, templateId, personalisation);
     }
 
-    public async Task<string> SendContactDeletedNotification(string emailAddress, bool fromDevelopment, string contactType, string contactEmail, string contactDisplayName, string recordReference)
+    public async Task<string> SendContactDeletedNotification(ContactDeletedNotification notification)
     {
+        var tempalteId = _govNotifyOptions.Templates?.ConfirmContactDeleted
+            ?? throw new GovNotifyConfigurationException($"Missing Gov Notify template for {nameof(GovNotifyTemplates.ConfirmContactDeleted)}");
 
+        Dictionary<string, dynamic> personalisation = new(StringComparer.CurrentCulture)
+        {
+            { "from_development", notification.FromDevelopment },
+            { "recordReference", notification.RecordReference },
+        };
+
+        return await SendEmail(notification.EmailAddress, tempalteId, personalisation);
     }
 
-    public async Task<string> SendTestNotification(string emailAddress, bool fromDevelopment, string targetEmail, string testMessage)
+    public async Task<string> SendTestNotification(TestNotification notification)
     {
+        var templateId = _govNotifyOptions.Templates?.TestNotification
+            ?? throw new GovNotifyConfigurationException($"Missing Gov Notify template for {nameof(GovNotifyTemplates.TestNotification)}");
 
+        Dictionary<string, dynamic> personalisation = new(StringComparer.CurrentCulture)
+        {
+            { "from_development", notification.FromDevelopment },
+            { "test_message", notification.TestMessage },
+        };
+
+        return await SendEmail(notification.EmailAddress, templateId, personalisation);
     }
-
-
-
-
 
     public async Task<string> SendNewFloodEventTeamNotification(string emailAddress, bool fromDevelopment, string eventReference, string eventUrl, string eventTitle, string eventStatus)
     {
