@@ -71,6 +71,11 @@ public interface IFloodReportSourceRepository
     Task<(bool hasFloodReportSource, bool hasInvestigation, bool hasInvestigationStarted, DateTimeOffset? investigationCreatedUtc)> InvestigationBasicInformation(Guid floodReportSourceId, CancellationToken ct);
 
     /// <summary>
+    /// Find the flood report source ID for the given flood report source reference number.
+    /// </summary>
+    Task<Guid?> FindIdByReference(string reference, CancellationToken ct);
+
+    /// <summary>
     ///     <para>Create a new flood report source, with eligitlity check.</para>
     ///     <para>Publishes a message to the message system.</para>
     /// </summary>
