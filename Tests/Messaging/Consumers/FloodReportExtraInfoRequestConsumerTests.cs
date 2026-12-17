@@ -37,7 +37,7 @@ public class FloodReportExtraInfoRequestConsumerTests
         };
         var floodReportSourceRepository = Substitute.For<IFloodReportSourceRepository>();
         floodReportSourceRepository
-            .Update(Arg.Any<string>(), Arg.Any<Guid>(), investigationUrl: null, TestContext.Current.CancellationToken)
+            .Update(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<Uri?>(), TestContext.Current.CancellationToken)
             .Returns(Task.FromResult(new Result<FloodReportSource?>(IsSuccess: true, Value: floodReportSource, [])));
 
         var serviceProvider = Substitute.For<IServiceProvider>();
@@ -163,7 +163,11 @@ public class FloodReportExtraInfoRequestConsumerTests
     {
         // Arrange
         SetupServiceScopeFactory();
-        var messagingOptions = Substitute.For<IOptions<MessagingOptions>>();
+        var messagingOptions = Options.Create(new MessagingOptions
+        {
+            SubscriptionName = "test-subscription",
+            BaseUrl = "https://localhost/",
+        });
         var consumer = new FloodReportExtraInfoRequestConsumer(_logger, _configuration, _serviceScopeFactory, messagingOptions);
 
         var floodReportExtraInfoRequest = new FloodReportExtraInfoRequest("REF-123", DateTimeOffset.UtcNow);
