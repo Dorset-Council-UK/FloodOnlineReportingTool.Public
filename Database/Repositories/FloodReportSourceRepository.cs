@@ -247,7 +247,7 @@ public class FloodReportSourceRepository(
 
     public async Task<(bool hasFloodReportSource, bool hasInvestigation, bool hasInvestigationStarted, DateTimeOffset? investigationCreatedUtc)> InvestigationBasicInformation(Guid floodReportSourceId, CancellationToken ct)
     {
-        logger.LogInformation("Getting flood report source details by ID: {FloodReportSourceId}", floodReportSourceId);
+        logger.LogInformation("Getting basic investigation details using flood report source ID: {FloodReportSourceId}", floodReportSourceId);
 
         // In simple terms only 2 fields are needed, StatusId and Investigation.CreatedUtc
         // Calling the standard ReportedByUser method is not efficient as it loads all related tables
@@ -279,6 +279,26 @@ public class FloodReportSourceRepository(
             investigationCreatedUtc = result.Investigation.CreatedUtc;
         }
         return (true, hasInvestigation, HasInvestigationStarted(result.StatusId), investigationCreatedUtc);
+    }
+
+    public async Task<Guid?> FindIdByReference(string reference, CancellationToken ct)
+    {
+        logger.LogInformation("Finding flood report source ID by reference: {Reference}.", reference);
+
+        await using var context = await contextFactory.CreateDbContextAsync(ct);
+
+        Guid? floodReportSourceId = await context.FloodReportSources
+            .AsNoTracking()
+            .Where(frs => frs.Reference == reference)
+            .Select(frs => frs.Id)
+            .FirstOrDefaultAsync(ct);
+
+        if (floodReportSourceId is null || floodReportSourceId == Guid.Empty)
+        {
+            logger.LogWarning("No flood report source found for reference {Reference}.", reference);
+        }
+
+        return floodReportSourceId;
     }
 
     public async Task<Result<FloodReportSource>> Create(EligibilityCheckDto dto, Uri viewUriBase, CancellationToken ct)
