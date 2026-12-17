@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   build:
-    if: github.event_name == 'release' && github.event.action == 'released' && github.event.release.prerelease == false && endsWith(github.event.release.tag_name, '-dorset')
+    if: github.event_name == 'release' && github.event.action == 'released' && github.event.release.prerelease == false && (endsWith(github.event.release.tag_name, '-bcp') || endsWith(github.event.release.tag_name, '-all'))
     runs-on: ubuntu-latest
 
     steps:
@@ -76,8 +76,8 @@ jobs:
     needs: build
     environment: production
     env:
-      AZURE_WEBAPP_NAME: ${{ vars.AZURE_WEBAPP_NAME }}
-      AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+      AZURE_WEBAPP_NAME: ${{ vars.AZURE_WEBAPP_NAME_BCP }}
+      AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP_BCP }}
 
     permissions: 
       contents: read
@@ -88,10 +88,10 @@ jobs:
         shell: pwsh
         run: |
           if ([string]::IsNullOrWhiteSpace($env:AZURE_RESOURCE_GROUP)) {
-            throw 'Set the AZURE_RESOURCE_GROUP variable in the production GitHub environment.'
+            throw 'Set the AZURE_RESOURCE_GROUP_BCP variable in the production GitHub environment.'
           }
           if ([string]::IsNullOrWhiteSpace($env:AZURE_WEBAPP_NAME)) {
-            throw 'Set the AZURE_WEBAPP_NAME variable in the production GitHub environment.'
+            throw 'Set the AZURE_WEBAPP_NAME_BCP variable in the production GitHub environment.'
           }
 
       - name: Download artifact from build job
