@@ -17,7 +17,7 @@ public interface IGovNotifyClient
     /// <summary>
     /// Sends a notification email to the report owner requesting more information about their flood report.
     /// </summary>
-    Task<string> SendInvestigationRequestNotification(InvestigationRequestNotification notifiation);
+    Task<string> SendInvestigationRequestNotification(InvestigationRequestNotification notification);
 
     /// <summary>
     /// Sends a notification email to the contact containing a code to verify their email address
