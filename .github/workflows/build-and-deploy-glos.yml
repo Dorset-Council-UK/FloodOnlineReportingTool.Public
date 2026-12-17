@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   build:
-    if: github.event_name == 'release' && github.event.action == 'released' && github.event.release.prerelease == false && endsWith(github.event.release.tag_name, '-dorset')
+    if: github.event_name == 'release' && github.event.action == 'released' && github.event.release.prerelease == false && (endsWith(github.event.release.tag_name, '-glos') || endsWith(github.event.release.tag_name, '-all'))
     runs-on: ubuntu-latest
 
     steps:
@@ -77,7 +77,7 @@ jobs:
     environment: production
     env:
       AZURE_WEBAPP_NAME: ${{ vars.AZURE_WEBAPP_NAME }}
-      AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+      AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP_GLOS }}
 
     permissions: 
       contents: read
@@ -87,8 +87,8 @@ jobs:
       - name: Validate restart configuration
         shell: pwsh
         run: |
-          if ([string]::IsNullOrWhiteSpace($env:AZURE_RESOURCE_GROUP)) {
-            throw 'Set the AZURE_RESOURCE_GROUP variable in the production GitHub environment.'
+          if ([string]::IsNullOrWhiteSpace($env:AZURE_RESOURCE_GROUP_GLOS)) {
+            throw 'Set the AZURE_RESOURCE_GROUP_GLOS variable in the production GitHub environment.'
           }
           if ([string]::IsNullOrWhiteSpace($env:AZURE_WEBAPP_NAME)) {
             throw 'Set the AZURE_WEBAPP_NAME variable in the production GitHub environment.'
@@ -115,4 +115,4 @@ jobs:
 
       - name: Restart Azure Web App
         shell: pwsh
-        run: az webapp restart --name "$env:AZURE_WEBAPP_NAME" --resource-group "$env:AZURE_RESOURCE_GROUP"
+        run: az webapp restart --name "$env:AZURE_WEBAPP_NAME" --resource-group "$env:AZURE_RESOURCE_GROUP_GLOS"
