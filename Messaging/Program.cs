@@ -4,6 +4,7 @@ using FloodOnlineReportingTool.Database.Repositories;
 using FloodOnlineReportingTool.Database.Services;
 using Messaging;
 using Messaging.Consumers;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Azure;
 using ServiceDefaults;
@@ -13,6 +14,7 @@ var builder = Host.CreateApplicationBuilder(args);
 builder.AddKeyVaults();
 
 builder.AddServiceDefaults();
+builder.AddMessagingOptions();
 
 // Services
 builder.Services
@@ -29,7 +31,10 @@ builder.Services
     .AddSingleton<IInboxConsumer, FloodReportExtraInfoRequestConsumer>()
     .AddSingleton<IInboxConsumer, FloodReportSourceVerifyContactConsumer>();
 
+builder.AddGovNotify();
+
 builder.Services.AddHostedService<OutboxWorker>();
+builder.Services.AddHostedService<NotifyWorker>();
 builder.Services.AddHostedService<InboxWorker>();
 
 // add database

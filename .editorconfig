@@ -4,6 +4,8 @@ spelling_languages=en-gb
 [*.cs]
 # MA0004: Use Task.ConfigureAwait
 dotnet_diagnostic.MA0004.severity = none
+# MA0051 - Method is too long (default is 60 lines)
+MA0051.maximum_lines_per_method = 90
 # CA1873: Avoid potentially expensive logging
 dotnet_diagnostic.CA1873.severity = none
 

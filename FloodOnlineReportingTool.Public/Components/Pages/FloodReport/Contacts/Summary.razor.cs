@@ -3,6 +3,8 @@ using FloodOnlineReportingTool.Database.Models;
 using FloodOnlineReportingTool.Database.Models.Flood;
 using FloodOnlineReportingTool.Database.Repositories;
 using FloodOnlineReportingTool.Database.Services;
+using FloodOnlineReportingTool.GovNotify.Models;
+using FloodOnlineReportingTool.GovNotify.Services;
 using FloodOnlineReportingTool.Public.Authentication;
 using FloodOnlineReportingTool.Public.Models.FloodReport.Contact;
 using FloodOnlineReportingTool.Public.Models.FloodReport.Contact.Subscribe;
@@ -14,6 +16,7 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.JSInterop;
+using System.Globalization;
 using System.Security.Claims;
 
 namespace FloodOnlineReportingTool.Public.Components.Pages.FloodReport.Contacts;
@@ -27,7 +30,8 @@ public partial class Summary(
     SessionStateService scopedSessionStorage,
     IAuthorizationService authorizationService,
     IJSRuntime jsRuntime,
-    IGovNotifyEmailSender govNotifyEmailSender
+    IGovNotifyClient govNotifyClient,
+    IHostEnvironment environment
 ) : IPageOrder, IAsyncDisposable
 {
     private readonly CancellationTokenSource _cts = new();
@@ -265,34 +269,41 @@ public partial class Summary(
 
                     bool canEdit = !string.IsNullOrWhiteSpace(contactRecord.ContactUserId) && subscriptionRecord.IsRecordOwner;
 
+                    var host = environment.IsDevelopment() ? "https://gi-staging.dorsetcouncil.gov.uk/dorsetexplorer" : "https://gi.dorsetcouncil.gov.uk/dorsetexplorer";
+                    Uri dorsetExplorerUrl = new(string.Create(CultureInfo.InvariantCulture, $"{host}#map=17/{floodReportSource.EligibilityCheck?.Easting}/{floodReportSource.EligibilityCheck?.Northing}/0/27700"));
+
                     if (subscriptionRecord.IsRecordOwner)
                     {
-                        var sentNotification = await govNotifyEmailSender.SendReportSubmittedNotification(
-                            subscriptionRecord.IsRecordOwner,
-                            canEdit,
-                            floodReportSource.Reference,
-                            subscriptionRecord.ContactType.LabelText(),
-                            subscriptionRecord.ContactName,
-                            subscriptionRecord.EmailAddress,
-                            floodReportSource.EligibilityCheck?.LocationDesc ?? "",
-                            floodReportSource.EligibilityCheck!.Easting,
-                            floodReportSource.EligibilityCheck!.Northing,
-                            floodReportSource.CreatedUtc
-                            );
-                    } else
-                    {
-                        var sentNotification = await govNotifyEmailSender.SendReportSubmittedCopyNotification(
-                            floodReportSource.Reference,
-                            subscriptionRecord.ContactType.LabelText(),
-                            subscriptionRecord.ContactName,
-                            subscriptionRecord.EmailAddress,
-                            floodReportSource.EligibilityCheck?.LocationDesc ?? "",
-                            floodReportSource.EligibilityCheck!.Easting,
-                            floodReportSource.EligibilityCheck!.Northing,
-                            floodReportSource.CreatedUtc
-                            );
+                        ReportSubmittedNotification notification = new()
+                        {
+                            EmailAddress = subscriptionRecord.EmailAddress,
+                            FromDevelopment = environment.IsDevelopment(),
+                            CanEdit = canEdit,
+                            ContactType = subscriptionRecord.ContactType.LabelText(),
+                            DisplayName = subscriptionRecord.ContactName,
+                            DorsetExplorerUrl = dorsetExplorerUrl,
+                            EditUrl = new Uri(new Uri(navigationManager.BaseUri), $"{FloodReportPages.Details.Url}/{Uri.EscapeDataString(floodReportSource.Reference)}"),
+                            LocationDescription = floodReportSource.EligibilityCheck?.LocationDesc ?? "",
+                            RecordReference = floodReportSource.Reference,
+                            ReportDate = floodReportSource.CreatedUtc.GdsReadable(),
+                        };
+                        await govNotifyClient.SendReportSubmittedNotification(notification);
                     }
-                        
+                    else
+                    {
+                        ReportSubmittedCopyNotification notification = new()
+                        {
+                            EmailAddress = subscriptionRecord.EmailAddress,
+                            FromDevelopment = environment.IsDevelopment(),
+                            ContactType = subscriptionRecord.ContactType.LabelText(),
+                            DisplayName = subscriptionRecord.ContactName,
+                            DorsetExplorerUrl = dorsetExplorerUrl,
+                            LocationDescription = floodReportSource.EligibilityCheck?.LocationDesc ?? "",
+                            RecordReference = floodReportSource.Reference,
+                            ReportDate = floodReportSource.CreatedUtc.GdsReadable(),
+                        };
+                        await govNotifyClient.SendReportSubmittedCopyNotification(notification);
+                    }
                 }
             }
         } catch (Exception ex)

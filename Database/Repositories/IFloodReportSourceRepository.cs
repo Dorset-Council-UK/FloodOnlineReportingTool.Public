@@ -95,7 +95,7 @@ public interface IFloodReportSourceRepository
     /// Update the flood report source
     /// </summary>
     /// <returns>A result pattern with the users updated flood report source, or a list of errors.</returns>
-    Task<Result<FloodReportSource?>> Update(string reference, Guid statusId, CancellationToken ct);
+    Task<Result<FloodReportSource?>> Update(string reference, Guid statusId, Uri? investigationUrl = null, CancellationToken ct = default);
 
     /// <summary>
     ///     <para>Gets the result model with information about the eligibility status of the current record</para>

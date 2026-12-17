@@ -23,4 +23,8 @@
     <PackageReference Include="System.Security.Cryptography.Xml" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\GovNotify\GovNotify.csproj" />
+  </ItemGroup>
+
 </Project>
