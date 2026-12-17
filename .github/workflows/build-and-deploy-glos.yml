@@ -76,7 +76,7 @@ jobs:
     needs: build
     environment: production
     env:
-      AZURE_WEBAPP_NAME: ${{ vars.AZURE_WEBAPP_NAME }}
+      AZURE_WEBAPP_NAME: ${{ vars.AZURE_WEBAPP_NAME_GLOS }}
       AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP_GLOS }}
 
     permissions: 
@@ -87,11 +87,11 @@ jobs:
       - name: Validate restart configuration
         shell: pwsh
         run: |
-          if ([string]::IsNullOrWhiteSpace($env:AZURE_RESOURCE_GROUP_GLOS)) {
+          if ([string]::IsNullOrWhiteSpace($env:AZURE_RESOURCE_GROUP)) {
             throw 'Set the AZURE_RESOURCE_GROUP_GLOS variable in the production GitHub environment.'
           }
           if ([string]::IsNullOrWhiteSpace($env:AZURE_WEBAPP_NAME)) {
-            throw 'Set the AZURE_WEBAPP_NAME variable in the production GitHub environment.'
+            throw 'Set the AZURE_WEBAPP_NAME_GLOS variable in the production GitHub environment.'
           }
 
       - name: Download artifact from build job
@@ -115,4 +115,4 @@ jobs:
 
       - name: Restart Azure Web App
         shell: pwsh
-        run: az webapp restart --name "$env:AZURE_WEBAPP_NAME" --resource-group "$env:AZURE_RESOURCE_GROUP_GLOS"
+        run: az webapp restart --name "$env:AZURE_WEBAPP_NAME" --resource-group "$env:AZURE_RESOURCE_GROUP"
