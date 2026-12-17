@@ -34,6 +34,7 @@ public partial class Index(
     private Guid? _resolvedFloodReportSourceId;
     private bool _isLoading = true;
     private bool _needsSessionSetup;
+    private bool _isSessionSyncPending = true;
     private bool _hasFloodReportSource;
     private bool _hasInvestigation;
     private bool _hasInvestigationStarted;
@@ -62,13 +63,13 @@ public partial class Index(
         {
             if (FloodReportSourceId is not null && FloodReportSourceId != Guid.Empty)
             {
-                // We have the FloodReportSourceId paramater
+                // We have the FloodReportSourceId parameter
                 _resolvedFloodReportSourceId = FloodReportSourceId.Value;
                 logger.LogInformation("FloodReportSourceId parameter provided: {FloodReportSourceId}", _resolvedFloodReportSourceId);
             }
             else if (!string.IsNullOrWhiteSpace(FloodReportSourceReference))
             {
-                // We have the FloodReportSourceReference paramater, now find the flood report source ID for it
+                // We have the FloodReportSourceReference parameter, now find the flood report source ID for it
                 _resolvedFloodReportSourceId = await floodReportSourceRepository.FindIdByReference(FloodReportSourceReference, _cts.Token);
                 logger.LogInformation("FloodReportSourceReference parameter provided: {FloodReportSourceReference}, resolved FloodReportSourceId: {FloodReportSourceId}", FloodReportSourceReference, _resolvedFloodReportSourceId);
             }
@@ -113,6 +114,12 @@ public partial class Index(
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (!_isSessionSyncPending)
+        {
+            return;
+        }
+        _isSessionSyncPending = false;
+
         if (_needsSessionSetup && _resolvedFloodReportSourceId is not null && _resolvedFloodReportSourceId != Guid.Empty)
         {
             _needsSessionSetup = false;
@@ -121,6 +128,11 @@ public partial class Index(
                 FloodReportSourceId = _resolvedFloodReportSourceId.Value,
             };
             await protectedSessionStorage.SetAsync(SessionConstants.Investigation, investigation);
+        }
+        else
+        {
+            // Report missing, completed or not active: don't leave another report's data behind
+            await protectedSessionStorage.DeleteAsync(SessionConstants.Investigation);
         }
     }
 }
