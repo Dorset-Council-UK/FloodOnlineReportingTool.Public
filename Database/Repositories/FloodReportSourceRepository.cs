@@ -473,12 +473,11 @@ public class FloodReportSourceRepository(
                 return Result<FloodReportSource?>.Failure(["The investigation URL was not provided for notification."]);
             }
 
-            var owners = floodReportSource.ContactRecords
+            var owner = floodReportSource.ContactRecords
                             .SelectMany(contact => contact.SubscribeRecords)
-                            .Where(subscription => subscription.IsRecordOwner && !string.IsNullOrWhiteSpace(subscription.EmailAddress))
-                            .ToList();
+                            .FirstOrDefault(subscription => subscription.IsRecordOwner && !string.IsNullOrWhiteSpace(subscription.EmailAddress));
 
-            if (owners is null || owners.Count == 0)
+            if (owner is null)
             {
                 logger.LogWarning(
                     "Cannot send investigation request: report {Reference} does not have exactly one owner with an email address.",
@@ -487,27 +486,24 @@ public class FloodReportSourceRepository(
                 return Result<FloodReportSource?>.Failure(["The report owner could not be identified for notification."]);
             }
 
-            foreach (var owner in owners)
+            InvestigationRequestNotification notification = new()
             {
-                InvestigationRequestNotification notification = new()
-                {
-                    EmailAddress = owner.EmailAddress,
-                    FromDevelopment = environment.IsDevelopment(),
-                    DisplayName = owner.ContactName,
-                    InvestigationUrl = investigationUrl,
-                    RecordReference = floodReportSource.Reference,
-                    ReportDate = floodReportSource.CreatedUtc.GdsReadable(),
-                };
+                EmailAddress = owner.EmailAddress,
+                FromDevelopment = environment.IsDevelopment(),
+                DisplayName = owner.ContactName,
+                InvestigationUrl = investigationUrl,
+                RecordReference = floodReportSource.Reference,
+                ReportDate = floodReportSource.CreatedUtc.GdsReadable(),
+            };
 
-                GovNotifyMessage govNotifyMessage = new()
-                {
-                    MessageType = nameof(InvestigationRequestNotification),
-                    Message = JsonSerializer.Serialize(notification, _jsonOptions),
-                    Status = MessageStatus.Pending,
-                };
+            GovNotifyMessage govNotifyMessage = new()
+            {
+                MessageType = nameof(InvestigationRequestNotification),
+                Message = JsonSerializer.Serialize(notification, _jsonOptions),
+                Status = MessageStatus.Pending,
+            };
 
-                context.GovNotifyMessages.Add(govNotifyMessage);
-            }
+            context.GovNotifyMessages.Add(govNotifyMessage);
 
             // TODO - Do we need to send carbon copies here?
             //var carbonCopies = floodReportSource.ContactRecords
