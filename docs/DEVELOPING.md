@@ -91,13 +91,13 @@ For an example see `Example secrets file` below.
 
 ### Public site URL
 
-Set `GIS__BaseUrl` for each Azure Web App and in your local environment or launch profile. Use the public HTTPS host with a trailing slash and no application path:
+Set `FortPublic__BaseUrl` for each Azure Web App and in your local environment or launch profile. Use the public HTTPS host with a trailing slash and no application path:
 
 ```text
-GIS__BaseUrl=https://your-public-host/
+FortPublic__BaseUrl=https://your-public-host/
 ```
 
-Email links automatically append `GIS:PathBase`; leave it blank when hosting at the root. Missing or invalid URL configuration prevents startup.
+Email links automatically append `FortPublic:PathBase`; leave it blank when hosting at the root. Missing or invalid URL configuration prevents startup.
 
 ### User secrets
 
@@ -113,7 +113,7 @@ Then add your configuration:
 
 - **ConnectionStrings**: Required for the public database (and Service Bus in the messaging worker). Boundary lookups use an API, not a separate database.
 - **AzureBlobStorage**: Required for file storage.
-- **GIS**: Used to configure the Address API and other mapping related services.
+- **FortPublic**: Used to configure the Address API (under `Addressing`) and other mapping related services.
 - **GovNotify**: Used to configure the GovNotify service for sending notifications.
 - **DownstreamApis**: Used to configure downstream APIs.
 - **AzureAd**: Used to configure the single Entra External ID application. Email one-time passcode is selected in its tenant user flow, not through a separate application provider.
@@ -128,10 +128,12 @@ Example public secrets file:
     "ConnectionString": "DefaultEndpointsProtocol=https;AccountName=YourAccountName;AccountKey=YourAccountKey;EndpointSuffix=core.windows.net",
     "ContainerName": "YourContainerName"
   },
-  "GIS": {
-    "ApiKey": "YourApiKey",
-    "AddressSearchUrl": "YourAddressUrl",
-    "NearestAddressesUrl": "YourNearestAddressUrl",
+  "FortPublic": {
+    "Addressing": {
+      "ApiKey": "YourApiKey",
+      "AddressSearchUrl": "YourAddressUrl",
+      "NearestAddressesUrl": "YourNearestAddressUrl"
+    },
     "AccessTokenIssueDurationMonths": 6,
     "OSApiKey": "Your OS Maps API Key here",
     "DataRetentionYears": 7
@@ -188,7 +190,7 @@ No local-account domain hint configuration is required. Microsoft documents `pro
 
 See Microsoft's [user-flow setup](https://learn.microsoft.com/en-us/entra/external-id/customers/how-to-user-flow-sign-up-sign-in-customers) and [authentication methods](https://learn.microsoft.com/en-us/entra/external-id/customers/concept-authentication-methods-customers).
 
-Register web redirect URIs `https://<host>/<path-base>/signin-oidc` and `https://<host>/<path-base>/signout-callback-oidc`, and front-channel logout URL `https://<host>/<path-base>/signout-oidc`. Replace `<path-base>` with `GIS:PathBase` (normally `report-flooding`). With the HTTPS launch profile the callback is `https://localhost:7039/report-flooding/signin-oidc`.
+Register web redirect URIs `https://<host>/<path-base>/signin-oidc` and `https://<host>/<path-base>/signout-callback-oidc`, and front-channel logout URL `https://<host>/<path-base>/signout-oidc`. Replace `<path-base>` with `FortPublic:PathBase` (normally `report-flooding`). With the HTTPS launch profile the callback is `https://localhost:7039/report-flooding/signin-oidc`.
 
 When diagnosing correlation failures, check that the challenge's `redirect_uri` and the nonce and correlation cookie paths all use `/<path-base>/signin-oidc`. If overriding callbacks, configure the named `MicrosoftIdentityOptions`, not just `OpenIdConnectOptions`: Identity Web copies its cookie builders from the former. Restart and start a fresh sign-in after changes. Remove the former separate OTP application's secrets, callback registrations and deployment configuration once no deployed version uses them; its handler and routes have been removed.
 
@@ -267,7 +269,7 @@ Authentication is not required to create a flood report. However, certain areas 
 
 ## Other Customizations
 
-The project integrates with the Dorset Council Address API. This is customizable via the `GIS` section in your configuration.
+The project integrates with the Dorset Council Address API. This is customizable via the `FortPublic:Addressing` section in your configuration.
 
 For messaging, the separate `Messaging` project allows you to optionally choose if you want to run the inbox and outbox.
 

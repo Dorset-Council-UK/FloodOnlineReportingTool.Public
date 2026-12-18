@@ -22,7 +22,7 @@ public partial class Location(
     ProtectedSessionStorage protectedSessionStorage,
     NavigationManager navigationManager,
     IJSRuntime JS,
-    IOptions<GISOptions> gisOptions
+    IOptions<FortPublicOptions> fortPublicOptions
 ) : IAsyncDisposable
 {
     // Page order properties
@@ -49,7 +49,7 @@ public partial class Location(
     private ElementReference? _map;
     private DotNetObjectReference<Location>? _dotNetReference;
 
-    private readonly GISOptions _gisOptions = gisOptions.Value;
+    private readonly FortPublicOptions _fortPublicOptions = fortPublicOptions.Value;
 
     protected override void OnInitialized()
     {
@@ -98,8 +98,8 @@ public partial class Location(
             }
 
             // Pass the OS key to JavaScript
-            var apiKey = _gisOptions.OSApiKey;
-            var osLicenceNumber = string.IsNullOrEmpty(_gisOptions.OSLicenceNumber) ? "" : _gisOptions.OSLicenceNumber;
+            var apiKey = _fortPublicOptions.OSApiKey;
+            var osLicenceNumber = string.IsNullOrEmpty(_fortPublicOptions.OSLicenceNumber) ? "" : _fortPublicOptions.OSLicenceNumber;
 
             //Setup the map
             var (centreEasting, centreNorthing) = MapCentre();

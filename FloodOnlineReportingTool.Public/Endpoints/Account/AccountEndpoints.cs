@@ -59,7 +59,7 @@ internal static class AccountEndpoints
     }
 
     internal static Results<ChallengeHttpResult, UnauthorizedHttpResult, ForbidHttpResult, BadRequest> SignIn(
-        IOptions<GISOptions> options,
+        IOptions<FortPublicOptions> options,
         ILoggerFactory loggerFactory,
         string? redirectUri,
         string? loginHint,
@@ -145,7 +145,7 @@ internal static class AccountEndpoints
         return pathBase.Add("/").Value!;
     }
 
-    internal static Results<SignOutHttpResult, UnauthorizedHttpResult> SignOut(IOptions<GISOptions> options)
+    internal static Results<SignOutHttpResult, UnauthorizedHttpResult> SignOut(IOptions<FortPublicOptions> options)
     {
         return CreateSignOut($"/{options.Value.PathBase}/account/signedout");
     }

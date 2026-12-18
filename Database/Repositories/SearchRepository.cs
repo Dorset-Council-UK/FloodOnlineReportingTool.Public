@@ -11,13 +11,13 @@ namespace FloodOnlineReportingTool.Database.Repositories;
 public class SearchRepository : ISearchRepository
 {
     private readonly IHttpClientFactory _httpClientFactory;
-    private readonly GISOptions _options;
+    private readonly AddressingOptions _options;
     private readonly JsonSerializerOptions _jsonOptions;
 
-    public SearchRepository(IHttpClientFactory httpClientFactory, IOptions<GISOptions> options)
+    public SearchRepository(IHttpClientFactory httpClientFactory, IOptions<FortPublicOptions> options)
     {
         _httpClientFactory = httpClientFactory;
-        _options = options.Value;
+        _options = options.Value.Addressing;
 
         _jsonOptions = new JsonSerializerOptions
         {
@@ -34,11 +34,11 @@ public class SearchRepository : ISearchRepository
     {
         // Throw an error if the search URI or API key are not set
         var searchUri = _options.AddressSearchUrl
-            ?? throw new ConfigurationMissingException("Missing configuration setting: The search URL is not set in the settings. Under GIS > AddressSearchUrl");
+            ?? throw new ConfigurationMissingException("Missing configuration setting: The search URL is not set in the settings. Under FortPublic > Addressing > AddressSearchUrl");
 
         if (_options.ApiKey is null)
         {
-            throw new ConfigurationMissingException("Missing configuration setting: The GIS API key not set in the settings. Under GIS > ApiKey");
+            throw new ConfigurationMissingException("Missing configuration setting: The addressing API key not set in the settings. Under FortPublic > Addressing > ApiKey");
         }
 
         // Encode the search term
@@ -62,11 +62,11 @@ public class SearchRepository : ISearchRepository
     {
         // Throw an error if the search URI or API key are not set
         var nearestAddressesUri = _options.NearestAddressesUrl
-            ?? throw new ConfigurationMissingException("Missing configuration setting: The nearest addresses URL is not set in the settings. Under GIS > NearestAddressesUrl");
+            ?? throw new ConfigurationMissingException("Missing configuration setting: The nearest addresses URL is not set in the settings. Under FortPublic > Addressing > NearestAddressesUrl");
 
         if (_options.ApiKey is null)
         {
-            throw new ConfigurationMissingException("Missing configuration setting: The GIS API key not set in the settings. Under GIS > ApiKey");
+            throw new ConfigurationMissingException("Missing configuration setting: The addressing API key not set in the settings. Under FortPublic > Addressing > ApiKey");
         }
 
         // Construct the nearest addresses query using the Uri Builder, the nearest addresses Uri and the API key are in the settings

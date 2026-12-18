@@ -6,13 +6,13 @@ namespace Microsoft.AspNetCore.Builder;
 
 internal static class OptionsExtensions
 {
-    public static GISOptions AddGISOptions(this IHostApplicationBuilder builder)
+    public static FortPublicOptions AddFortPublicOptions(this IHostApplicationBuilder builder)
     {
-        var options = builder.AddOptions_Required<GISOptions>(GISOptions.SectionName);
-        builder.Services.AddOptions<GISOptions>()
-            .Validate(gis => gis.BaseUrl is { IsAbsoluteUri: true } url
+        var options = builder.AddOptions_Required<FortPublicOptions>(FortPublicOptions.SectionName);
+        builder.Services.AddOptions<FortPublicOptions>()
+            .Validate(fortPublic => fortPublic.BaseUrl is { IsAbsoluteUri: true } url
                 && url.Scheme == Uri.UriSchemeHttps && url.PathAndQuery == "/" && url.Fragment == "",
-                "GIS:BaseUrl must be an HTTPS host URL without a path, query string or fragment.")
+                $"{FortPublicOptions.SectionName}:BaseUrl must be an HTTPS host URL without a path, query string or fragment.")
             .ValidateOnStart();
         return options;
     }

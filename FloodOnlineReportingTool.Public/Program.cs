@@ -17,7 +17,7 @@ builder.AddServiceDefaults();
 builder.AddKeyVaults();
 
 // Configure all the options.
-var gisOptions = builder.AddGISOptions();
+var fortPublicOptions = builder.AddFortPublicOptions();
 var azureBlobStorageOptions = builder.AddOptions_Required<AzureBlobStorageOptions>(AzureBlobStorageOptions.SectionName);
 
 // Configure authentication 
@@ -63,7 +63,7 @@ builder.Services.AddScoped<ITestService, TestService>();
 
 var app = builder.Build();
 
-app.UsePathBase($"/{gisOptions.PathBase}");
+app.UsePathBase($"/{fortPublicOptions.PathBase}");
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
