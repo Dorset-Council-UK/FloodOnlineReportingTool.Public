@@ -10,6 +10,7 @@
     <File Path="global.json" />
   </Folder>
   <Project Path="AppHost/AppHost.csproj" />
+  <Project Path="BrowserTests/BrowserTests.csproj" Id="1a367d62-ae26-49a6-b32a-c59bd742884b" />
   <Project Path="Database/Database.csproj" />
   <Project Path="docs/docs.csproj">
     <Build Project="false" />
