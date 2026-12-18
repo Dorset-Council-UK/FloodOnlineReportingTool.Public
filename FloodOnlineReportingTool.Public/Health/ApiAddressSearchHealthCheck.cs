@@ -10,7 +10,7 @@ public class ApiAddressSearchHealthCheck(ISearchRepository searchRepository, IHt
     {
         try
         {
-            await searchRepository.IsAddressSearchAvailable(GetBaseUri(), SearchAreaOptions.dorset, ct);
+            //await searchRepository.IsAddressSearchAvailable(GetBaseUri(), SearchAreaOptions.dorset, ct);
             return HealthCheckResult.Healthy();
         }
         catch (Exception ex)

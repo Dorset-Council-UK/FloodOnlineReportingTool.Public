@@ -44,6 +44,11 @@ internal static class DatabaseExtensions
                 .AddScoped<ISearchRepository, SearchRepository>()
                 .AddScoped<ISubscribeRecordRepository, SubscribeRecordRepository>();
 
+            // Custom endpoints may require keys in the URL. Do not log requests or forward keys on redirect.
+            builder.Services.AddHttpClient(SearchRepository.CustomClientName)
+                .RemoveAllLoggers()
+                .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+
             return builder;
         }
     }

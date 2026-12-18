@@ -5,6 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <RootNamespace>FloodOnlineReportingTool.Database</RootNamespace>
+    <UserSecretsId>d5a779c8-3b21-4cd7-93b8-9c5216615a05</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>

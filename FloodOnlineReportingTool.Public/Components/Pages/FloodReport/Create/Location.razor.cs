@@ -11,7 +11,6 @@ using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.AspNetCore.Components.Server.ProtectedBrowserStorage;
 using Microsoft.Extensions.Options;
 using Microsoft.JSInterop;
-using System.Net;
 using System.Text.Json;
 
 namespace FloodOnlineReportingTool.Public.Components.Pages.FloodReport.Create;
@@ -328,29 +327,18 @@ public partial class Location(
         try
         {
             var referrer = navigationManager.ToAbsoluteUri("");
-            var response = await repository.GetNearestAddressResponse(easting, northing, SearchAreaOptions.uk, referrer, _cts.Token);
-
-            if (response == null || response.StatusCode == HttpStatusCode.NotFound)
+            var postcode = await repository.GetNearestPostcode(easting, northing, SearchAreaOptions.uk, referrer, _cts.Token);
+            if (postcode is null)
             {
                 logger.LogWarning("No postcode found for easting {Easting} and northing {Northing}", easting, northing);
                 return null;
             }
 
-            if (!response.IsSuccessStatusCode)
-            {
-                logger.LogWarning("Nearest postcode response status code {StatusCode}", response.StatusCode);
-                return null;
-            }
-
-            var addresses = await response.Content.ReadFromJsonAsync<List<ApiAddress>>(_cts.Token);
-            if (addresses == null || addresses?.Count == 0)
-            {
-                logger.LogWarning("No postcode found for easting {Easting} and northing {Northing}", easting, northing);
-                return null;
-            }
-
-            var postcode = addresses?.FirstOrDefault()?.Postcode ?? "";
             return postcode.Trim().ToUpperInvariant();
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode.HasValue)
+        {
+            logger.LogWarning("Nearest postcode response status code {StatusCode}", ex.StatusCode);
         }
         catch (ConfigurationMissingException ex)
         {
