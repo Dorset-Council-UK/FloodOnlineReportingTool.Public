@@ -1,0 +1,44 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+	<TargetFramework>net11.0</TargetFramework>
+	<OutputType>Exe</OutputType>
+	<ImplicitUsings>enable</ImplicitUsings>
+	<Nullable>enable</Nullable>
+	<IsPackable>false</IsPackable>
+	<IsTestProject>true</IsTestProject>
+	<UseMicrosoftTestingPlatformRunner>true</UseMicrosoftTestingPlatformRunner>
+	<RootNamespace>FloodOnlineReportingTool.Public.Tests.BrowserTests</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Meziantou.Analyzer">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="Microsoft.Playwright.Xunit.v3" />
+    <PackageReference Include="xunit.v3" />
+  </ItemGroup>
+
+  <ItemGroup>
+	<ProjectReference Include="..\AppHost\AppHost.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Folder Include="Fixtures\" />
+    <Folder Include="PageObjects\Account\" />
+    <Folder Include="PageObjects\FloodReport\Contacts\Subscribe\" />
+    <Folder Include="PageObjects\FloodReport\Create\" />
+    <Folder Include="PageObjects\FloodReport\Investigation\" />
+    <Folder Include="PageObjects\FloodReport\Media\" />
+    <Folder Include="TestData\" />
+    <Folder Include="Tests\Account\" />
+    <Folder Include="Tests\FloodReport\" />
+	<Folder Include="Tests\FloodReport\Contacts\Subscribe\" />
+	<Folder Include="Tests\FloodReport\Create\" />
+	<Folder Include="Tests\FloodReport\Investigation\" />
+	<Folder Include="Tests\FloodReport\Media\" />
+	<Folder Include="Tests\FloodReport\Overview\" />
+  </ItemGroup>
+
+</Project>
