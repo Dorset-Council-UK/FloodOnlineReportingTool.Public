@@ -24,7 +24,7 @@ public class SearchRepositoryTests
                 return JsonResponse(OsPlacesResponse);
             });
 
-        var addresses = await repository.AddressSearch("DT1 1AA", SearchAreaOptions.dorset, null, TestContext.Current.CancellationToken);
+        var addresses = await repository.AddressSearch("DT1 1AA", null, TestContext.Current.CancellationToken);
 
         Assert.NotNull(request);
         Assert.Equal("/search/places/v1/postcode", request!.RequestUri!.AbsolutePath);
@@ -50,7 +50,7 @@ public class SearchRepositoryTests
                 return JsonResponse(OsPlacesResponse);
             });
 
-        var postcode = await repository.GetNearestPostcode(369000, 90500, SearchAreaOptions.uk, null, TestContext.Current.CancellationToken);
+        var postcode = await repository.GetNearestPostcode(369000, 90500, null, TestContext.Current.CancellationToken);
 
         Assert.NotNull(request);
         Assert.Equal("/search/places/v1/nearest", request.RequestUri!.AbsolutePath);
@@ -66,7 +66,7 @@ public class SearchRepositoryTests
         using var settingsJson = new MemoryStream(Encoding.UTF8.GetBytes("""
             {
               "CustomAddressSearch": {
-                "QueryParameters": { "query": "{postcode}", "searchArea": "{searchArea}" },
+                "QueryParameters": { "query": "{postcode}", "searchArea": "dorset" },
                 "ApiKeyName": "X-API-Key",
                 "ApiKeyLocation": "Header",
                 "ResultsPointer": "",
@@ -95,7 +95,7 @@ public class SearchRepositoryTests
                     """);
             });
 
-        var addresses = await repository.AddressSearch("DT1 1AA", SearchAreaOptions.dorset, null, TestContext.Current.CancellationToken);
+        var addresses = await repository.AddressSearch("DT1 1AA", null, TestContext.Current.CancellationToken);
 
         Assert.NotNull(request);
         Assert.Equal("https://custom.example/search?query=DT1%201AA&searchArea=dorset", request!.RequestUri!.AbsoluteUri);
@@ -111,7 +111,7 @@ public class SearchRepositoryTests
     {
         var settings = new CustomAddressEndpointOptions
         {
-            QueryParameters = new() { ["q"] = "{postcode}", ["region"] = "{searchArea}" },
+            QueryParameters = new() { ["q"] = "{postcode}" },
             ApiKeyName = "Subscription-Key",
             ApiKey = "search-only-key",
             ResultsPointer = "/results",
@@ -124,7 +124,7 @@ public class SearchRepositoryTests
         };
         var repository = CreateRepository(message =>
         {
-            Assert.Equal("?format=json&q=DT1%201AA%26extra%3D1&region=dorset", message.RequestUri!.Query);
+            Assert.Equal("?format=json&q=DT1%201AA%26extra%3D1", message.RequestUri!.Query);
             Assert.Equal("search-only-key", Assert.Single(message.Headers.GetValues("Subscription-Key")));
             return JsonResponse("""
                 {"results":[{"id":"1000123","address":{"display/label":"1 High Street","postcode":"DT1 1AA"},
@@ -132,7 +132,7 @@ public class SearchRepositoryTests
                 """);
         }, addressSearchUrl: "https://custom.example/search?format=json", customAddressSearch: settings);
 
-        var address = Assert.Single(await repository.AddressSearch("DT1 1AA&extra=1", SearchAreaOptions.dorset, null, TestContext.Current.CancellationToken));
+        var address = Assert.Single(await repository.AddressSearch("DT1 1AA&extra=1", null, TestContext.Current.CancellationToken));
         Assert.Equal(new ApiAddress
         {
             UPRN = 1000123, ConcatenatedAddress = "1 High Street", Postcode = "DT1 1AA",
@@ -161,7 +161,7 @@ public class SearchRepositoryTests
             return JsonResponse(payload);
         }, nearestAddressesUrl: "https://custom.example/nearest", customNearestAddresses: settings);
 
-        Assert.Equal(expected, await repository.GetNearestPostcode(369000.25, 90500.5, SearchAreaOptions.uk, null, TestContext.Current.CancellationToken));
+        Assert.Equal(expected, await repository.GetNearestPostcode(369000.25, 90500.5, null, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -184,7 +184,7 @@ public class SearchRepositoryTests
                 """);
         }, addressSearchUrl: "https://custom.example/search", customAddressSearch: settings);
 
-        var error = await Assert.ThrowsAsync<JsonException>(() => repository.AddressSearch("DT1 1AA", SearchAreaOptions.dorset, null, TestContext.Current.CancellationToken));
+        var error = await Assert.ThrowsAsync<JsonException>(() => repository.AddressSearch("DT1 1AA", null, TestContext.Current.CancellationToken));
         Assert.Contains("Northing", error.Message, StringComparison.Ordinal);
     }
 

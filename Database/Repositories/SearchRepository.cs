@@ -32,7 +32,7 @@ public partial class SearchRepository : ISearchRepository
         };
     }
 
-    private Task<HttpResponseMessage> SendAddressSearch(Uri? customUri, string postcode, SearchAreaOptions searchArea, Uri? referer, CancellationToken ct)
+    private Task<HttpResponseMessage> SendAddressSearch(Uri? customUri, string postcode, Uri? referer, CancellationToken ct)
     {
         if (customUri is null)
         {
@@ -44,11 +44,11 @@ public partial class SearchRepository : ISearchRepository
         }
 
         return SendCustomRequest(customUri, _options.CustomAddressSearch,
-            new Dictionary<string, string>(StringComparer.Ordinal) { ["postcode"] = postcode, ["searchArea"] = searchArea.ToString() },
+            new Dictionary<string, string>(StringComparer.Ordinal) { ["postcode"] = postcode },
             referer, ct);
     }
 
-    private Task<HttpResponseMessage> SendNearestSearch(Uri? customUri, double easting, double northing, SearchAreaOptions searchArea, Uri? referer, CancellationToken ct)
+    private Task<HttpResponseMessage> SendNearestSearch(Uri? customUri, double easting, double northing, Uri? referer, CancellationToken ct)
     {
         if (customUri is null)
         {
@@ -64,7 +64,6 @@ public partial class SearchRepository : ISearchRepository
             {
                 ["easting"] = easting.ToString(CultureInfo.InvariantCulture),
                 ["northing"] = northing.ToString(CultureInfo.InvariantCulture),
-                ["searchArea"] = searchArea.ToString(),
             },
             referer, ct);
     }
@@ -203,10 +202,10 @@ public partial class SearchRepository : ISearchRepository
         }
     }
 
-    public async Task<IList<ApiAddress>> AddressSearch(string postcode, SearchAreaOptions searchArea, Uri? referer, CancellationToken ct)
+    public async Task<IList<ApiAddress>> AddressSearch(string postcode, Uri? referer, CancellationToken ct)
     {
         var customUri = GetConfiguredUri(_options.AddressSearchUrl, nameof(_options.AddressSearchUrl));
-        using var response = await SendAddressSearch(customUri, postcode, searchArea, referer, ct);
+        using var response = await SendAddressSearch(customUri, postcode, referer, ct);
         if (!response.IsSuccessStatusCode)
         {
             return [];
@@ -220,10 +219,10 @@ public partial class SearchRepository : ISearchRepository
         return await CustomAddressResponse.ReadAddresses(response.Content, _options.CustomAddressSearch, ct);
     }
 
-    public async Task<string?> GetNearestPostcode(double easting, double northing, SearchAreaOptions searchArea, Uri? referer, CancellationToken ct)
+    public async Task<string?> GetNearestPostcode(double easting, double northing, Uri? referer, CancellationToken ct)
     {
         var customUri = GetConfiguredUri(_options.NearestAddressesUrl, nameof(_options.NearestAddressesUrl));
-        using var response = await SendNearestSearch(customUri, easting, northing, searchArea, referer, ct);
+        using var response = await SendNearestSearch(customUri, easting, northing, referer, ct);
         if (response.StatusCode == HttpStatusCode.NotFound)
         {
             return null;
@@ -238,17 +237,17 @@ public partial class SearchRepository : ISearchRepository
         return await CustomAddressResponse.ReadNearestPostcode(response.Content, _options.CustomNearestAddresses, ct);
     }
 
-    public async Task IsAddressSearchAvailable(Uri? referer, SearchAreaOptions searchArea, CancellationToken ct)
+    public async Task IsAddressSearchAvailable(Uri? referer, CancellationToken ct)
     {
         var customUri = GetConfiguredUri(_options.AddressSearchUrl, nameof(_options.AddressSearchUrl));
-        using var response = await SendAddressSearch(customUri, "", searchArea, referer, ct);
+        using var response = await SendAddressSearch(customUri, "", referer, ct);
         EnsureAvailable(response, "Address search");
     }
 
-    public async Task IsNearestAddressAvailable(Uri? referer, SearchAreaOptions searchArea, CancellationToken ct)
+    public async Task IsNearestAddressAvailable(Uri? referer, CancellationToken ct)
     {
         var customUri = GetConfiguredUri(_options.NearestAddressesUrl, nameof(_options.NearestAddressesUrl));
-        using var response = await SendNearestSearch(customUri, 0, 0, searchArea, referer, ct);
+        using var response = await SendNearestSearch(customUri, 0, 0, referer, ct);
         EnsureAvailable(response, "Nearest address search");
     }
 

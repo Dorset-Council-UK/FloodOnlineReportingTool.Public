@@ -171,7 +171,7 @@ public partial class TemporaryAddress(
 
             _isSearching = true;
             var referer = navigationManager.ToAbsoluteUri("");
-            return await searchRepository.AddressSearch(Model.Postcode, SearchAreaOptions.uk, referer, _cts.Token);
+            return await searchRepository.AddressSearch(Model.Postcode, referer, _cts.Token);
         }
         catch (ConfigurationMissingException ex)
         {

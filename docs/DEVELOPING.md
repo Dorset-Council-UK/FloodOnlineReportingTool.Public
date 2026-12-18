@@ -269,13 +269,13 @@ Authentication is not required to create a flood report. However, certain areas 
 
 ## Address search
 
-Address search uses OS Places by default. Set `FortPublic:Addressing:ApiKey` to an OS Places key and leave either endpoint URL blank to use OS Places for that operation. OS Places postcode results are not restricted by the Dorset search area.
+Address search uses OS Places by default. Set `FortPublic:Addressing:ApiKey` to an OS Places key and leave either endpoint URL blank to use OS Places for that operation.
 
 ### Custom API settings
 
 Set `AddressSearchUrl` for postcode search and `NearestAddressesUrl` for nearest lookup. Configure each independently under `CustomAddressSearch` or `CustomNearestAddresses`:
 
-- **`QueryParameters`** maps query parameter names to values. Use `{postcode}` for postcode search, `{easting}` and `{northing}` for nearest lookup (British National Grid), and `{searchArea}` for either operation. Values may be static or combine placeholders, e.g. `"point": "{easting},{northing}"`. The app URL-encodes the substituted values. Existing query parameters in the endpoint URL are kept; don't repeat their names in `QueryParameters`. Only the configured parameters are sent.
+- **`QueryParameters`** maps query parameter names to values. Use `{postcode}` for postcode search and `{easting}` and `{northing}` for nearest lookup (British National Grid). Values may be literal strings (e.g. `"searchArea": "dorset"` if your API requires it) or combine placeholders (e.g. `"point": "{easting},{northing}"`). The app URL-encodes the resulting values. Existing query parameters in the endpoint URL are kept; don't repeat their names in `QueryParameters`. Only the configured parameters are sent.
 - **`ApiKeyName`** is required (e.g. `X-API-Key`). **`ApiKeyLocation`** defaults to `Header`; set it to `Query` if required by the provider. Query keys require HTTPS and can appear in infrastructure or provider logs, so prefer headers. Set **`ApiKey`** in the operation's secret configuration if it differs from `FortPublic:Addressing:ApiKey`. If you mix OS Places and a custom API, set a separate custom key so the custom provider does not receive your OS key.
 - **`ResultsPointer`** is an [RFC 6901 JSON Pointer](https://www.rfc-editor.org/rfc/rfc6901.html). Use `""` for a root array or `/results` for a wrapped response. **`Fields`** maps the app's fields to pointers evaluated from each result. Pointer property names are case-sensitive; use `~1` for `/` and `~0` for `~` in property names. Postcode search requires `UPRN`, `ConcatenatedAddress`, `Postcode`, `Easting` and `Northing`; the two classification fields are optional. Nearest lookup only requires `Postcode` and accepts a result object or the first item of a result array. Empty arrays are valid; missing or invalid required values are mapping errors.
 
@@ -291,7 +291,7 @@ Merge this example into user secrets and replace the example URLs and key. These
       "AddressSearchUrl": "https://address-api.example/search",
       "NearestAddressesUrl": "https://address-api.example/nearest",
       "CustomAddressSearch": {
-        "QueryParameters": { "query": "{postcode}", "searchArea": "{searchArea}" },
+        "QueryParameters": { "query": "{postcode}", "searchArea": "dorset" },
         "ApiKeyName": "X-API-Key",
         "ApiKeyLocation": "Header",
         "ResultsPointer": "",
@@ -307,7 +307,7 @@ Merge this example into user secrets and replace the example URLs and key. These
       },
       "CustomNearestAddresses": {
         "QueryParameters": {
-          "x": "{easting}", "y": "{northing}", "maxResults": "1", "epsg": "27700", "searchArea": "{searchArea}"
+          "x": "{easting}", "y": "{northing}", "maxResults": "1", "epsg": "27700", "searchArea": "uk"
         },
         "ApiKeyName": "X-API-Key",
         "ApiKeyLocation": "Header",

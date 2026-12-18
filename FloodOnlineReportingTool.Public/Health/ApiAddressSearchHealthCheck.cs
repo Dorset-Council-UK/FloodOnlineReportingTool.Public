@@ -1,5 +1,4 @@
-﻿using FloodOnlineReportingTool.Database.Models.API;
-using FloodOnlineReportingTool.Database.Repositories;
+﻿using FloodOnlineReportingTool.Database.Repositories;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 
 namespace FloodOnlineReportingTool.Public.Health;
@@ -10,7 +9,7 @@ public class ApiAddressSearchHealthCheck(ISearchRepository searchRepository, IHt
     {
         try
         {
-            //await searchRepository.IsAddressSearchAvailable(GetBaseUri(), SearchAreaOptions.dorset, ct);
+            //await searchRepository.IsAddressSearchAvailable(GetBaseUri(), ct);
             return HealthCheckResult.Healthy();
         }
         catch (Exception ex)

@@ -1,5 +1,4 @@
 ﻿using FloodOnlineReportingTool.Database.Exceptions;
-using FloodOnlineReportingTool.Database.Models.API;
 using FloodOnlineReportingTool.Database.Models.Eligibility;
 using FloodOnlineReportingTool.Database.Options;
 using FloodOnlineReportingTool.Database.Repositories;
@@ -327,7 +326,7 @@ public partial class Location(
         try
         {
             var referrer = navigationManager.ToAbsoluteUri("");
-            var postcode = await repository.GetNearestPostcode(easting, northing, SearchAreaOptions.uk, referrer, _cts.Token);
+            var postcode = await repository.GetNearestPostcode(easting, northing, referrer, _cts.Token);
             if (postcode is null)
             {
                 logger.LogWarning("No postcode found for easting {Easting} and northing {Northing}", easting, northing);
