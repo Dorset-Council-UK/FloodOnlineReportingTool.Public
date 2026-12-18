@@ -4,9 +4,9 @@ public class BrandingOptions
 {
     public const string SectionName = "Branding";
 
-    public string LogoUrl { get; set; } = "images/footer-x2.webp";
+    public required string LogoUrl { get; set; }
 
-    public string LogoHref { get; set; } = "https://www.dorsetcouncil.gov.uk";
+    public required string LogoHref { get; set; }
 
-    public string OrganisationName { get; set; } = "Dorset Council";
+    public required string OrganisationName { get; set; }
 }
