@@ -267,6 +267,8 @@ Authentication is not required to create a flood report. However, certain areas 
 
 ## Other Customizations
 
+The footer is customizable through the `Branding` section in the web application's configuration. Set `LogoUrl` to an absolute URL to use an externally hosted logo, or to an asset path such as `images/footer-x2.webp` to use a local static asset. `LogoHref` controls the logo link destination, and `OrganisationName` is used in the footer and privacy notice.
+
 The project integrates with the Dorset Council Address API. This is customizable via the `GIS` section in your configuration.
 
 For messaging, the separate `Messaging` project allows you to optionally choose if you want to run the inbox and outbox.
