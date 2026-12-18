@@ -19,12 +19,12 @@ namespace FloodOnlineReportingTool.Database.Repositories;
 public class FloodReportSourceRepository(
     ILogger<FloodReportSourceRepository> logger,
     ICommonRepository commonRepository,
-    IOptions<GISOptions> options,
+    IOptions<FortPublicOptions> options,
     IDbContextFactory<PublicDbContext> contextFactory,
     IHostEnvironment environment
 ) : IFloodReportSourceRepository
 {
-    private readonly GISOptions _gisOptions = options.Value;
+    private readonly FortPublicOptions _fortPublicOptions = options.Value;
     private readonly JsonSerializerOptions _jsonOptions = JsonSerializerOptions.Web;
 
     public async Task<int> Count(CancellationToken cancellationToken)
@@ -318,7 +318,7 @@ public class FloodReportSourceRepository(
             Reference = await CreateReference(ct),
             CreatedUtc = now,
             StatusId = RecordStatusIds.New,
-            ReportOwnerAccessUntil = now.AddMonths(_gisOptions.AccessTokenIssueDurationMonths),
+            ReportOwnerAccessUntil = now.AddMonths(_fortPublicOptions.AccessTokenIssueDurationMonths),
             EligibilityCheck = eligibilityCheck,
         };
 

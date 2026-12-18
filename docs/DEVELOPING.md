@@ -91,13 +91,13 @@ For an example see `Example secrets file` below.
 
 ### Public site URL
 
-Set `GIS__BaseUrl` for each Azure Web App and in your local environment or launch profile. Use the public HTTPS host with a trailing slash and no application path:
+Set `FortPublic__BaseUrl` for each Azure Web App and in your local environment or launch profile. Use the public HTTPS host with a trailing slash and no application path:
 
 ```text
-GIS__BaseUrl=https://your-public-host/
+FortPublic__BaseUrl=https://your-public-host/
 ```
 
-Email links automatically append `GIS:PathBase`; leave it blank when hosting at the root. Missing or invalid URL configuration prevents startup.
+Email links automatically append `FortPublic:PathBase`; leave it blank when hosting at the root. Missing or invalid URL configuration prevents startup.
 
 ### User secrets
 
@@ -113,7 +113,7 @@ Then add your configuration:
 
 - **ConnectionStrings**: Required for the public database (and Service Bus in the messaging worker). Boundary lookups use an API, not a separate database.
 - **AzureBlobStorage**: Required for file storage.
-- **GIS**: Used to configure the Address API and other mapping related services.
+- **FortPublic**: Used to configure the Address API (under `Addressing`) and other mapping related services.
 - **GovNotify**: Used to configure the GovNotify service for sending notifications.
 - **DownstreamApis**: Used to configure downstream APIs.
 - **AzureAd**: Used to configure the single Entra External ID application. Email one-time passcode is selected in its tenant user flow, not through a separate application provider.
@@ -128,14 +128,16 @@ Example public secrets file:
     "ConnectionString": "DefaultEndpointsProtocol=https;AccountName=YourAccountName;AccountKey=YourAccountKey;EndpointSuffix=core.windows.net",
     "ContainerName": "YourContainerName"
   },
-  "GIS": {
-    "ApiKey": "YourApiKey",
-    "AddressSearchUrl": "YourAddressUrl",
-    "NearestAddressesUrl": "YourNearestAddressUrl",
+  "FortPublic": {
+    "Addressing": {
+      "ApiKey": "Your OS Places API Key",
+      "AddressSearchUrl": "",
+      "NearestAddressesUrl": ""
+    },
     "AccessTokenIssueDurationMonths": 6,
     "OSApiKey": "Your OS Maps API Key here",
     "DataRetentionYears": 7
-  },
+  }
   "GovNotify": {
     "ApiKey": "YourGovNotifyAPIKey",
     "TestEmail": "test@example.com",
@@ -188,7 +190,7 @@ No local-account domain hint configuration is required. Microsoft documents `pro
 
 See Microsoft's [user-flow setup](https://learn.microsoft.com/en-us/entra/external-id/customers/how-to-user-flow-sign-up-sign-in-customers) and [authentication methods](https://learn.microsoft.com/en-us/entra/external-id/customers/concept-authentication-methods-customers).
 
-Register web redirect URIs `https://<host>/<path-base>/signin-oidc` and `https://<host>/<path-base>/signout-callback-oidc`, and front-channel logout URL `https://<host>/<path-base>/signout-oidc`. Replace `<path-base>` with `GIS:PathBase` (normally `report-flooding`). With the HTTPS launch profile the callback is `https://localhost:7039/report-flooding/signin-oidc`.
+Register web redirect URIs `https://<host>/<path-base>/signin-oidc` and `https://<host>/<path-base>/signout-callback-oidc`, and front-channel logout URL `https://<host>/<path-base>/signout-oidc`. Replace `<path-base>` with `FortPublic:PathBase` (normally `report-flooding`). With the HTTPS launch profile the callback is `https://localhost:7039/report-flooding/signin-oidc`.
 
 When diagnosing correlation failures, check that the challenge's `redirect_uri` and the nonce and correlation cookie paths all use `/<path-base>/signin-oidc`. If overriding callbacks, configure the named `MicrosoftIdentityOptions`, not just `OpenIdConnectOptions`: Identity Web copies its cookie builders from the former. Restart and start a fresh sign-in after changes. Remove the former separate OTP application's secrets, callback registrations and deployment configuration once no deployed version uses them; its handler and routes have been removed.
 
@@ -265,7 +267,57 @@ responses, and cancellation are propagated rather than treated as an empty resul
 The project uses Microsoft Identity with OpenID Connect for Authentication.
 Authentication is not required to create a flood report. However, certain areas of the application (such as staff/admin views) do require users to be signed in.
 
-## Other Customizations
+## Address search
+
+Address search uses OS Places by default. Set `FortPublic:Addressing:ApiKey` to an OS Places key and leave either endpoint URL blank to use OS Places for that operation.
+
+### Custom API settings
+
+Set `AddressSearchUrl` for postcode search and `NearestAddressesUrl` for nearest lookup. Configure each independently under `CustomAddressSearch` or `CustomNearestAddresses`:
+
+- **`QueryParameters`** maps query parameter names to values. Use `{postcode}` for postcode search and `{easting}` and `{northing}` for nearest lookup (British National Grid). Values may be literal strings (e.g. `"searchArea": "dorset"` if your API requires it) or combine placeholders (e.g. `"point": "{easting},{northing}"`). The app URL-encodes the resulting values. Existing query parameters in the endpoint URL are kept; don't repeat their names in `QueryParameters`. Only the configured parameters are sent.
+- **`ApiKeyName`** is required (e.g. `X-API-Key`). **`ApiKeyLocation`** defaults to `Header`; set it to `Query` if required by the provider. Query keys require HTTPS and can appear in infrastructure or provider logs, so prefer headers. Set **`ApiKey`** in the operation's secret configuration if it differs from `FortPublic:Addressing:ApiKey`. If you mix OS Places and a custom API, set a separate custom key so the custom provider does not receive your OS key.
+- **`ResultsPointer`** is an [RFC 6901 JSON Pointer](https://www.rfc-editor.org/rfc/rfc6901.html). Use `""` for a root array or `/results` for a wrapped response. **`Fields`** maps the app's fields to pointers evaluated from each result. Pointer property names are case-sensitive; use `~1` for `/` and `~0` for `~` in property names. Postcode search requires `UPRN`, `ConcatenatedAddress`, `Postcode`, `Easting` and `Northing`; the two classification fields are optional. Nearest lookup only requires `Postcode` and accepts a result object or the first item of a result array. Empty arrays are valid; missing or invalid required values are mapping errors.
+
+### Example: Dorset-compatible custom API
+
+Merge this example into user secrets and replace the example URLs and key. These pointers assume the response is a top-level array with PascalCase properties, such as `[{"UPRN":1000123,"ConcatenatedAddress":"1 High Street","Postcode":"DT1 1AA","Easting":369000,"Northing":90500}]`. If your endpoint emits camelCase instead, use the exact names returned on the wire (e.g. `/uprn`, `/concatenatedAddress`, `/postcode`, `/easting`, `/northing`, `/primaryClassification`, `/secondaryClassification`).
+
+```json
+{
+  "FortPublic": {
+    "Addressing": {
+      "ApiKey": "YOUR_DORSET_API_KEY",
+      "AddressSearchUrl": "https://address-api.example/search",
+      "NearestAddressesUrl": "https://address-api.example/nearest",
+      "CustomAddressSearch": {
+        "QueryParameters": { "query": "{postcode}", "searchArea": "dorset" },
+        "ApiKeyName": "X-API-Key",
+        "ApiKeyLocation": "Header",
+        "ResultsPointer": "",
+        "Fields": {
+          "UPRN": "/UPRN",
+          "ConcatenatedAddress": "/ConcatenatedAddress",
+          "Postcode": "/Postcode",
+          "Easting": "/Easting",
+          "Northing": "/Northing",
+          "PrimaryClassification": "/PrimaryClassification",
+          "SecondaryClassification": "/SecondaryClassification"
+        }
+      },
+      "CustomNearestAddresses": {
+        "QueryParameters": {
+          "x": "{easting}", "y": "{northing}", "maxResults": "1", "epsg": "27700", "searchArea": "uk"
+        },
+        "ApiKeyName": "X-API-Key",
+        "ApiKeyLocation": "Header",
+        "ResultsPointer": "",
+        "Fields": { "Postcode": "/Postcode" }
+      }
+    }
+  }
+}
+```
 
 The footer is customizable through the `Branding` section in the web application's configuration. Set `LogoUrl` to an absolute URL to use an externally hosted logo, or to an asset path such as `images/footer-x2.webp` to use a local static asset. `LogoHref` controls the logo link destination, and `OrganisationName` is used in the footer.
 

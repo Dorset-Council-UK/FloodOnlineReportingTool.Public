@@ -1,7 +1,7 @@
 ﻿@page "/cookies"
 @using FloodOnlineReportingTool.Database.Options
 @using Microsoft.Extensions.Options
-@inject IOptions<GISOptions> GISOptions
+@inject IOptions<FortPublicOptions> SiteOptions
 
 <PageTitle>@GeneralPages.Cookies.Title</PageTitle>
 
@@ -41,7 +41,7 @@
 </div>
 
 @code {
-    private GISOptions options => GISOptions.Value;
+    private FortPublicOptions options => SiteOptions.Value;
     private int DataRetentionYears => options.DataRetentionYears;
     private string WebStatisticsProviderName => options.WebStatisticsProviderName;
     private Uri WebStatisticsProviderUrl => options.WebStatisticsProviderUrl;

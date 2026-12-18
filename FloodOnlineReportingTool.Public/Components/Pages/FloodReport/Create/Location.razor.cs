@@ -1,5 +1,4 @@
 ﻿using FloodOnlineReportingTool.Database.Exceptions;
-using FloodOnlineReportingTool.Database.Models.API;
 using FloodOnlineReportingTool.Database.Models.Eligibility;
 using FloodOnlineReportingTool.Database.Options;
 using FloodOnlineReportingTool.Database.Repositories;
@@ -11,7 +10,6 @@ using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.AspNetCore.Components.Server.ProtectedBrowserStorage;
 using Microsoft.Extensions.Options;
 using Microsoft.JSInterop;
-using System.Net;
 using System.Text.Json;
 
 namespace FloodOnlineReportingTool.Public.Components.Pages.FloodReport.Create;
@@ -22,7 +20,7 @@ public partial class Location(
     ProtectedSessionStorage protectedSessionStorage,
     NavigationManager navigationManager,
     IJSRuntime JS,
-    IOptions<GISOptions> gisOptions
+    IOptions<FortPublicOptions> fortPublicOptions
 ) : IAsyncDisposable
 {
     // Page order properties
@@ -49,7 +47,7 @@ public partial class Location(
     private ElementReference? _map;
     private DotNetObjectReference<Location>? _dotNetReference;
 
-    private readonly GISOptions _gisOptions = gisOptions.Value;
+    private readonly FortPublicOptions _fortPublicOptions = fortPublicOptions.Value;
 
     protected override void OnInitialized()
     {
@@ -98,8 +96,8 @@ public partial class Location(
             }
 
             // Pass the OS key to JavaScript
-            var apiKey = _gisOptions.OSApiKey;
-            var osLicenceNumber = string.IsNullOrEmpty(_gisOptions.OSLicenceNumber) ? "" : _gisOptions.OSLicenceNumber;
+            var apiKey = _fortPublicOptions.OSApiKey;
+            var osLicenceNumber = string.IsNullOrEmpty(_fortPublicOptions.OSLicenceNumber) ? "" : _fortPublicOptions.OSLicenceNumber;
 
             //Setup the map
             var (centreEasting, centreNorthing) = MapCentre();
@@ -328,29 +326,18 @@ public partial class Location(
         try
         {
             var referrer = navigationManager.ToAbsoluteUri("");
-            var response = await repository.GetNearestAddressResponse(easting, northing, SearchAreaOptions.uk, referrer, _cts.Token);
-
-            if (response == null || response.StatusCode == HttpStatusCode.NotFound)
+            var postcode = await repository.GetNearestPostcode(easting, northing, referrer, _cts.Token);
+            if (postcode is null)
             {
                 logger.LogWarning("No postcode found for easting {Easting} and northing {Northing}", easting, northing);
                 return null;
             }
 
-            if (!response.IsSuccessStatusCode)
-            {
-                logger.LogWarning("Nearest postcode response status code {StatusCode}", response.StatusCode);
-                return null;
-            }
-
-            var addresses = await response.Content.ReadFromJsonAsync<List<ApiAddress>>(_cts.Token);
-            if (addresses == null || addresses?.Count == 0)
-            {
-                logger.LogWarning("No postcode found for easting {Easting} and northing {Northing}", easting, northing);
-                return null;
-            }
-
-            var postcode = addresses?.FirstOrDefault()?.Postcode ?? "";
             return postcode.Trim().ToUpperInvariant();
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode.HasValue)
+        {
+            logger.LogWarning("Nearest postcode response status code {StatusCode}", ex.StatusCode);
         }
         catch (ConfigurationMissingException ex)
         {

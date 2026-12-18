@@ -176,7 +176,7 @@ public partial class Address(
 
             _isSearching = true;
             var referer = navigationManager.ToAbsoluteUri("");
-            return await searchRepository.AddressSearch(Model.Postcode, SearchAreaOptions.dorset, referer, _cts.Token);
+            return await searchRepository.AddressSearch(Model.Postcode, referer, _cts.Token);
         }
         catch (ConfigurationMissingException ex)
         {
