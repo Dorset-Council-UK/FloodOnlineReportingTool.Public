@@ -137,6 +137,16 @@ else
               {
                 <GdsHeading Level="2" Size="GdsSize.Large">Additional contacts</GdsHeading>
 
+                @if (_expiredContactNames.Count > 0)
+                {
+                    <GdsNotificationBanner BannerTitle="Important">
+                        @foreach (var name in _expiredContactNames)
+                        {
+                            <p>@name did not accept your request. Their contact details have been removed.</p>
+                        }
+                    </GdsNotificationBanner>
+                }
+
                 @foreach (ContactModel contact in _contactModels)
                 {
                     <div class="govuk-summary-card">
@@ -211,6 +221,12 @@ else
                   {
                     <GdsHeading Level="2" Size="GdsSize.Large">Additional contacts</GdsHeading>
                     <p>@_additionalContactCount additional contact(s) added.</p>
+                    @if (_hasExpiredInvitations)
+                    {
+                        <GdsNotificationBanner BannerTitle="Important">
+                            One or more contact invitations have expired. Verify your identity to remove them.
+                        </GdsNotificationBanner>
+                    }
                     <p><a class="govuk-link" href="@MfaAccess.StepUpUrl(navigationManager)" @onclick="() => MfaAccess.RequestStepUp(navigationManager)" @onclick:preventDefault="true">Verify your identity to view or change other people's contact details</a></p>
                   }
                   @if (_numberOfUnusedRecordTypes > 0 && _additionalContactCount < 2)
