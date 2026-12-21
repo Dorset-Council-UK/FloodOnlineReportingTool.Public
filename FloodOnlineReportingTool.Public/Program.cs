@@ -64,7 +64,10 @@ builder.Services.AddScoped<ITestService, TestService>();
 
 var app = builder.Build();
 
-app.UsePathBase($"/{gisOptions.PathBase}");
+if (!string.IsNullOrWhiteSpace(gisOptions.PathBase))
+{
+    app.UsePathBase($"/{gisOptions.PathBase}");
+}
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
