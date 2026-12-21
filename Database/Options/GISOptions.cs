@@ -5,7 +5,7 @@ public record GISOptions
     public const string SectionName = "GIS";
 
     public required string ApiKey { get; init; }
-    public required string PathBase { get; init; }
+    public string? PathBase { get; init; }
     public required Uri BaseUrl { get; init; }
     public required Uri AddressSearchUrl { get; init; }
     public required Uri NearestAddressesUrl { get; init; }
