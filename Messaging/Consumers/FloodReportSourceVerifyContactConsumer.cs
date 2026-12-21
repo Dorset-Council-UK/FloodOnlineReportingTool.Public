@@ -2,19 +2,23 @@
 using FloodOnlineReportingTool.Contracts;
 using FloodOnlineReportingTool.Contracts.Topics;
 using FloodOnlineReportingTool.Database.Repositories;
+using Messaging.Options;
+using Microsoft.Extensions.Options;
 using System.Text.Json;
 
 namespace Messaging.Consumers;
 
 public sealed class FloodReportSourceVerifyContactConsumer(
     ILogger<FloodReportSourceVerifyContactConsumer> logger,
-    IConfiguration configuration,
-    IServiceScopeFactory scopeFactory
+    IServiceScopeFactory scopeFactory,
+    IOptions<MessagingOptions> messagingOptions
 ) : IInboxConsumer
 {
+    private readonly MessagingOptions _options = messagingOptions.Value;
+
     public string ContractName => nameof(FloodReportSourceVerifyContact);
 
-    public string TopicName => $"{TopicNames.FloodReportSourceVerifyContact}{configuration["Messaging:TopicSuffix"]?.Trim()}";
+    public string TopicName => $"{TopicNames.FloodReportSourceVerifyContact}{_options.TopicSuffix}";
 
     public ServiceBusProcessorOptions ProcessorOptions => new()
     {

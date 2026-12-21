@@ -11,7 +11,6 @@ namespace Messaging.Consumers;
 
 public sealed class FloodReportExtraInfoRequestConsumer(
     ILogger<FloodReportExtraInfoRequestConsumer> logger,
-    IConfiguration configuration,
     IServiceScopeFactory scopeFactory,
     IOptions<MessagingOptions> messagingOptions
 ) : IInboxConsumer
@@ -20,7 +19,7 @@ public sealed class FloodReportExtraInfoRequestConsumer(
 
     public string ContractName => nameof(FloodReportExtraInfoRequest);
 
-    public string TopicName => $"{TopicNames.FloodReportExtraInfoRequest}{configuration["Messaging:TopicSuffix"]?.Trim()}";
+    public string TopicName => $"{TopicNames.FloodReportExtraInfoRequest}{_options.TopicSuffix}";
 
     public ServiceBusProcessorOptions ProcessorOptions => new()
     {
@@ -47,7 +46,7 @@ public sealed class FloodReportExtraInfoRequestConsumer(
             // InboxWorker and Consumers are singletons, so we have to create a scope to our service
             await using var scope = scopeFactory.CreateAsyncScope();
             IFloodReportSourceRepository floodReportSourceRepository = scope.ServiceProvider.GetRequiredService<IFloodReportSourceRepository>();
-            Uri investigationUrl = new($"{_options.BaseUrl}{_options.PathBase}/floodreport/investigation/{message.Reference}");
+            Uri investigationUrl = new(_options.PublicApplicationUri, relativeUri: $"floodreport/investigation/{message.Reference}");
             var result = await floodReportSourceRepository.Update(message.Reference, RecordStatusIds.ActionNeeded, investigationUrl, args.CancellationToken);
 
             if (!result.IsSuccess)
