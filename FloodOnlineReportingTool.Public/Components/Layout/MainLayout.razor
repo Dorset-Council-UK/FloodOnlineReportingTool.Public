@@ -33,6 +33,14 @@
         // Show appropriate banner (or none) in production environment
         <GdsPhaseBanner Phase="GdsPhaseBanner.Phases.Alpha" FeedbackLink="_feedbackUri" />
     }
+
+    @* TODO: Remove this banner when the data has been uploaded (January 2027) *@
+    <GdsNotificationBanner NotificationType="GdsNotificationBanner.NotificationTypeOption.info"
+                           BannerHeadingLevel="2"
+                           BannerTitle="Important">
+        <div>You might not be able to view past flood reports until January 2027.</div>
+    </GdsNotificationBanner>
+
     <SectionOutlet SectionName="Layout.GdsBreadcrumbs" />
 
     <GdsMainWrapper AdditionalCssClasses="govuk-body" id="main-content" role="main">
