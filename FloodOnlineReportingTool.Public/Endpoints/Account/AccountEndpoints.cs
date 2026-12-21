@@ -1,7 +1,6 @@
 ﻿using FloodOnlineReportingTool.Database.Options;
 using FloodOnlineReportingTool.Public.Authentication;
 using FloodOnlineReportingTool.Public.Models.Order;
-using FloodOnlineReportingTool.Public.Services;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OAuth;
@@ -34,7 +33,7 @@ internal static class AccountEndpoints
         return false;
     }
 
-    private static string? NormaliseRedirectUrl(string? redirectUri, string pathBase)
+    private static string? NormaliseRedirectUrl(string? redirectUri, Uri baseUri)
     {
         if (string.IsNullOrWhiteSpace(redirectUri))
         {
@@ -54,8 +53,8 @@ internal static class AccountEndpoints
 
         // Convert relative to absolute by prepending /
         var pathWithoutLeadingSlash = redirectUri.TrimStart('/');
-        var absolutePath = $"/{pathBase}/{pathWithoutLeadingSlash}";
-        return RedirectHttpResult.IsLocalUrl(absolutePath) ? absolutePath : null;
+        Uri uri = new(baseUri, pathWithoutLeadingSlash);
+        return RedirectHttpResult.IsLocalUrl(uri.AbsolutePath) ? uri.AbsolutePath : null;
     }
 
     internal static Results<ChallengeHttpResult, UnauthorizedHttpResult, ForbidHttpResult, BadRequest> SignIn(
@@ -73,12 +72,12 @@ internal static class AccountEndpoints
             return TypedResults.BadRequest();
         }
 
-        var normalisedRedirectUri = NormaliseRedirectUrl(redirectUri, options.Value.PathBase);
+        var normalisedRedirectUri = NormaliseRedirectUrl(redirectUri, options.Value.BaseUrl);
 
         var properties = new OpenIdConnectChallengeProperties
         {
             Prompt = prompt,
-            RedirectUri = normalisedRedirectUri ?? $"/{options.Value.PathBase}",
+            RedirectUri = normalisedRedirectUri ?? options.Value.BaseUrl.AbsolutePath,
             Parameters =
             {
                 { Constants.LoginHint, loginHint },
@@ -147,7 +146,8 @@ internal static class AccountEndpoints
 
     internal static Results<SignOutHttpResult, UnauthorizedHttpResult> SignOut(IOptions<GISOptions> options)
     {
-        return CreateSignOut($"/{options.Value.PathBase}/account/signedout");
+        Uri uri = new(options.Value.BaseUrl, "account/signedout");
+        return CreateSignOut(uri.AbsolutePath);
     }
 
     internal static Results<SignOutHttpResult, BadRequest> SignOutForConfirmationTest(HttpContext context, ILoggerFactory loggerFactory, string? reference)
