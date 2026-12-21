@@ -16,13 +16,13 @@ internal static class MessagingExtensions
                     string baseUrl = string.IsNullOrWhiteSpace(configuredBaseUrl)
                         ? string.Empty
                         : $"{configuredBaseUrl.Trim().TrimEnd('/')}/";
-                    Uri uri = Uri.TryCreate(baseUrl, UriKind.Absolute, out Uri? result) ? result : new Uri(string.Empty, UriKind.Relative);
 
                     // Remove all / and \ characters from the start and end of the path base option
-                    string? configuredPathBase = builder.Configuration["PathBase"];
-                    string? pathBase = string.IsNullOrWhiteSpace(configuredPathBase)
-                        ? null
-                        : configuredPathBase.Trim().Trim('/', '\\');
+                    string? pathBase = builder.Configuration["PathBase"]?.Trim().Trim('/', '\\') ?? null;
+
+                    // create a URI with the base and path
+                    string url = string.IsNullOrWhiteSpace(pathBase) ? baseUrl : $"{baseUrl}{pathBase}/";
+                    Uri uri = Uri.TryCreate(url, UriKind.Absolute, out Uri? result) ? result : new Uri(string.Empty, UriKind.Relative);
 
                     options.TopicSuffix = builder.Configuration["Messaging:TopicSuffix"];
                     options.SubscriptionName = builder.Configuration["Inbox:SubscriptionName"] ?? string.Empty;
