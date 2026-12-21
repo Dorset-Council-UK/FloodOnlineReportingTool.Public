@@ -9,10 +9,10 @@ public record GISOptions
     public required Uri BaseUrl { get; init; }
     public required Uri AddressSearchUrl { get; init; }
     public required Uri NearestAddressesUrl { get; init; }
-    public required int AccessTokenIssueDurationMonths { get; init; } = 6;
+    public required int AccessTokenIssueDurationMonths { get; init; }
     public required string OSApiKey { get; init; }
-    public string? OSLicenceNumber { get; init; } = string.Empty;
-    public required int DataRetentionYears { get; init; } = 7;
-    public required string WebStatisticsProviderName { get; init; } = "Microsoft Application Insights";
-    public required Uri WebStatisticsProviderUrl { get; init; } = new Uri("https://azure.microsoft.com/en-us/products/monitor");
+    public string? OSLicenceNumber { get; init; }
+    public required int DataRetentionYears { get; init; }
+    public required string WebStatisticsProviderName { get; init; }
+    public required Uri WebStatisticsProviderUrl { get; init; }
 }
