@@ -85,7 +85,7 @@ public class FloodReportExtraInfoRequestConsumerTests
         {
             SubscriptionName = "test-subscription",
             BaseUrl = new Uri("https://localhost/"),
-            TopicSuffix = suffix,
+            TopicSuffix = suffix?.Trim(),
         });
         var consumer = new FloodReportExtraInfoRequestConsumer(_logger, _serviceScopeFactory, messagingOptions);
 
