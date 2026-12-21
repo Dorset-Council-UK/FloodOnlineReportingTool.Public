@@ -6,26 +6,26 @@ namespace Microsoft.AspNetCore.Builder;
 
 internal static class OptionsExtensions
 {
-    public static GISOptions AddGISOptions(this IHostApplicationBuilder builder)
+    public static string? AddGISOptions(this IHostApplicationBuilder builder)
     {
         var section = builder.Configuration.GetRequiredSection(GISOptions.SectionName);
+
+        // Ensure that the BaseUrl ends with a single slash
+        string? configuredBaseUrl = section.GetValue<string>("BaseUrl");
+        string baseUrl = string.IsNullOrWhiteSpace(configuredBaseUrl)
+            ? string.Empty
+            : $"{configuredBaseUrl.Trim().TrimEnd('/')}/";
+
+        // Remove all / and \ characters from the start and end of the path base option
+        string? pathBase = section.GetValue<string>("PathBase")?.Trim().Trim('/', '\\') ?? null;
+
+        // create a URI with the base and path
+        string url = string.IsNullOrWhiteSpace(pathBase) ? baseUrl : $"{baseUrl}{pathBase}/";
+        Uri uri = Uri.TryCreate(url, UriKind.Absolute, out Uri? result) ? result : new Uri(string.Empty, UriKind.Relative);
 
         builder.Services.AddOptions<GISOptions>()
             .Configure(options =>
             {
-                // Ensure that the BaseUrl ends with a single slash
-                string? configuredBaseUrl = section.GetValue<string>("BaseUrl");
-                string baseUrl = string.IsNullOrWhiteSpace(configuredBaseUrl)
-                    ? string.Empty
-                    : $"{configuredBaseUrl.Trim().TrimEnd('/')}/";
-
-                // Remove all / and \ characters from the start and end of the path base option
-                string? pathBase = section.GetValue<string>("PathBase")?.Trim().Trim('/', '\\') ?? null;
-
-                // create a URI with the base and path
-                string url = string.IsNullOrWhiteSpace(pathBase) ? baseUrl : $"{baseUrl}{pathBase}/";
-                Uri uri = Uri.TryCreate(url, UriKind.Absolute, out Uri? result) ? result : new Uri(string.Empty, UriKind.Relative);
-
                 options.ApiKey = section.GetValue<string>("ApiKey") ?? string.Empty;
                 options.PathBase = pathBase;
                 options.BaseUrl = uri;
@@ -51,10 +51,7 @@ internal static class OptionsExtensions
             .Validate(options => !string.IsNullOrWhiteSpace(options.OSApiKey), $"'{section.Key}:OSApiKey' is required.")
             .ValidateOnStart();
 
-        var options = section.Get<GISOptions>()
-            ?? throw new InvalidOperationException($"Configuration section '{section.Key}' is not properly defined.");
-
-        return options;
+        return pathBase;
     }
 
     public static T? AddOptions_Optional<T>(

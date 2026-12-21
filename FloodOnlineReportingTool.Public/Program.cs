@@ -17,7 +17,7 @@ builder.AddServiceDefaults();
 builder.AddKeyVaults();
 
 // Configure all the options.
-var gisOptions = builder.AddGISOptions();
+string? pathBase = builder.AddGISOptions();
 var azureBlobStorageOptions = builder.AddOptions_Required<AzureBlobStorageOptions>(AzureBlobStorageOptions.SectionName);
 builder.AddOptions_Required<BrandingOptions>(BrandingOptions.SectionName);
 
@@ -64,9 +64,9 @@ builder.Services.AddScoped<ITestService, TestService>();
 
 var app = builder.Build();
 
-if (!string.IsNullOrWhiteSpace(gisOptions.PathBase))
+if (!string.IsNullOrWhiteSpace(pathBase))
 {
-    app.UsePathBase($"/{gisOptions.PathBase}");
+    app.UsePathBase($"/{pathBase}");
 }
 
 // Configure the HTTP request pipeline.
