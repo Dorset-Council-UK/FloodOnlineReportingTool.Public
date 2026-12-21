@@ -46,7 +46,7 @@ public sealed class FloodReportExtraInfoRequestConsumer(
             // InboxWorker and Consumers are singletons, so we have to create a scope to our service
             await using var scope = scopeFactory.CreateAsyncScope();
             IFloodReportSourceRepository floodReportSourceRepository = scope.ServiceProvider.GetRequiredService<IFloodReportSourceRepository>();
-            Uri investigationUrl = new(_options.PublicApplicationUri, relativeUri: $"floodreport/investigation/{message.Reference}");
+            Uri investigationUrl = new(_options.BaseUrl, relativeUri: $"floodreport/investigation/{message.Reference}");
             var result = await floodReportSourceRepository.Update(message.Reference, RecordStatusIds.ActionNeeded, investigationUrl, args.CancellationToken);
 
             if (!result.IsSuccess)
