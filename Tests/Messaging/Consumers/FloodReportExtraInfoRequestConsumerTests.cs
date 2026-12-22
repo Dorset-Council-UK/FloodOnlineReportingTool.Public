@@ -148,10 +148,13 @@ public class FloodReportExtraInfoRequestConsumerTests
         // Arrange
         SetupServiceScopeFactory(throwError: true);
         var messagingOptions = Substitute.For<IOptions<MessagingOptions>>();
-        var publicOptions = Substitute.For<IOptions<PublicOptions>>();
+        var publicOptions = Options.Create(new PublicOptions
+        {
+            Customer = Customer.EnvironmentAgency
+        });
         var consumer = new FloodReportExtraInfoRequestConsumer(_logger, _serviceScopeFactory, messagingOptions, publicOptions);
 
-        var floodReportExtraInfoRequest = new FloodReportExtraInfoRequest("REF-123", DateTimeOffset.UtcNow, Customer.EnvironmentAgency);
+        var floodReportExtraInfoRequest = new FloodReportExtraInfoRequest("REF-123", DateTimeOffset.UtcNow, publicOptions.Value.Customer);
         var message = ServiceBusModelFactory.ServiceBusReceivedMessage(body: BinaryData.FromObjectAsJson(floodReportExtraInfoRequest, JsonSerializerOptions.Web));
         var args = Substitute.For<ProcessMessageEventArgs>(message, Substitute.For<ServiceBusReceiver>(), TestContext.Current.CancellationToken);
         args.DeadLetterMessageAsync(default, default, default, TestContext.Current.CancellationToken).ReturnsForAnyArgs(Task.CompletedTask);
@@ -175,7 +178,10 @@ public class FloodReportExtraInfoRequestConsumerTests
             SubscriptionName = "test-subscription",
             BaseUrl = new Uri("https://localhost/"),
         });
-        var publicOptions = Substitute.For<IOptions<PublicOptions>>();
+        var publicOptions = Options.Create(new PublicOptions
+        {
+            Customer = Customer.EnvironmentAgency
+        });
         var consumer = new FloodReportExtraInfoRequestConsumer(_logger, _serviceScopeFactory, messagingOptions, publicOptions);
 
         var floodReportExtraInfoRequest = new FloodReportExtraInfoRequest("REF-123", DateTimeOffset.UtcNow, Customer.EnvironmentAgency);
