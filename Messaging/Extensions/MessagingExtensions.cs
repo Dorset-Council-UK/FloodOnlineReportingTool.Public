@@ -1,3 +1,4 @@
+using FloodOnlineReportingTool.Contracts.Shared;
 using Messaging.Options;
 
 namespace Microsoft.Extensions.Hosting;
@@ -35,6 +36,19 @@ internal static class MessagingExtensions
                     failureMessage: "'BaseUrl' must be an absolute HTTP or HTTPS URL.")
                 .ValidateOnStart();
 
+            return builder;
+        }
+
+        internal IHostApplicationBuilder AddPublicOptions()
+        {
+            builder.Services.AddOptions<PublicOptions>()
+                .Configure(options =>
+                {
+                    var section = builder.Configuration.GetRequiredSection(PublicOptions.SectionName);
+                    section.Bind(options);
+                })
+                .Validate(options => Enum.IsDefined(typeof(Customer), options.Customer), "'Public:Customer' must be a valid Customer enum value.")
+                .ValidateOnStart();
             return builder;
         }
     }

@@ -1,4 +1,5 @@
-﻿using FloodOnlineReportingTool.Database.Models.Contact.Subscribe;
+﻿using FloodOnlineReportingTool.Contracts.Shared;
+using FloodOnlineReportingTool.Database.Models.Contact.Subscribe;
 using FloodOnlineReportingTool.Database.Models.Eligibility;
 using FloodOnlineReportingTool.Database.Models.Investigate;
 using FloodOnlineReportingTool.Database.Models.Messaging;
@@ -19,13 +20,13 @@ public interface ITestService
     /// Create a test outbox FloodReportSourceCreated message with the given message status
     /// </summary>
     /// <remarks>This only runs in development!</remarks>
-    Task<OutboxMessage?> TestOutboxMessage_FloodReportSourceCreated(MessageStatus messageStatus, CancellationToken cancellationToken);
+    Task<OutboxMessage?> TestOutboxMessage_FloodReportSourceCreated(MessageStatus messageStatus, Customer customer, CancellationToken cancellationToken);
 
     /// <summary>
     /// Create a test outbox FloodReportSourceUpdated message with the given message status
     /// </summary>
     /// <remarks>This only runs in development!</remarks>
-    Task<OutboxMessage?> TestOutboxMessage_FloodReportSourceUpdated(MessageStatus messageStatus, CancellationToken cancellationToken);
+    Task<OutboxMessage?> TestOutboxMessage_FloodReportSourceUpdated(MessageStatus messageStatus, Customer customer, CancellationToken cancellationToken);
 
     /// <summary>
     /// This function is for use in integration tests only.

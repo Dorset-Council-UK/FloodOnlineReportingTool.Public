@@ -2,11 +2,13 @@
 using FloodOnlineReportingTool.Database.Repositories;
 using FloodOnlineReportingTool.Public.Models.FloodReport.Overview;
 using FloodOnlineReportingTool.Public.Models.Order;
+using FloodOnlineReportingTool.Public.Options;
 using GdsBlazorComponents;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Forms;
+using Microsoft.Extensions.Options;
 using System.Security.Claims;
 
 namespace FloodOnlineReportingTool.Public.Components.Pages.FloodReport.Overview;
@@ -16,7 +18,8 @@ public partial class Update(
     ILogger<Update> logger,
     NavigationManager navigationManager,
     IEligibilityCheckRepository eligibilityCheckRepository,
-    IFloodReportSourceRepository floodReportSourceRepository
+    IFloodReportSourceRepository floodReportSourceRepository,
+    IOptions<PublicOptions> options
 ) : IPageOrder, IAsyncDisposable
 {
     // Page order properties
@@ -107,7 +110,7 @@ public partial class Update(
         logger.LogDebug("Updating flood report source");
         var viewBaseUri = navigationManager.ToAbsoluteUri($"{FloodReportPages.Details.Url}/");
         var status = Guid.Empty; // TODO: Decide what status is used when updating a flood report source from the overview page
-        var updateResult = await floodReportSourceRepository.Update(userId, EligibilityCheckId, _updateModel.ToDto(), status, viewBaseUri, _cts.Token);
+        var updateResult = await floodReportSourceRepository.Update(userId, EligibilityCheckId, _updateModel.ToDto(), status, viewBaseUri, options.Value.Customer, _cts.Token);
         if (!updateResult.IsSuccess)
         {
             var errorField = _editContext.Field(nameof(_updateModel.UprnText));

@@ -19,6 +19,7 @@ builder.AddKeyVaults();
 // Configure all the options.
 string? pathBase = builder.AddGISOptions();
 var azureBlobStorageOptions = builder.AddOptions_Required<AzureBlobStorageOptions>(AzureBlobStorageOptions.SectionName);
+builder.AddOptions_Required<PublicOptions>(PublicOptions.SectionName);
 builder.AddOptions_Required<BrandingOptions>(BrandingOptions.SectionName);
 
 // Configure authentication 

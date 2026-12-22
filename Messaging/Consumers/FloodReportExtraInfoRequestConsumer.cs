@@ -12,10 +12,12 @@ namespace Messaging.Consumers;
 public sealed class FloodReportExtraInfoRequestConsumer(
     ILogger<FloodReportExtraInfoRequestConsumer> logger,
     IServiceScopeFactory scopeFactory,
-    IOptions<MessagingOptions> messagingOptions
+    IOptions<MessagingOptions> messagingOptions,
+    IOptions<PublicOptions> publicOptions
 ) : IInboxConsumer
 {
     private readonly MessagingOptions _options = messagingOptions.Value;
+    private readonly PublicOptions _riskOptions = publicOptions.Value;
 
     public string ContractName => nameof(FloodReportExtraInfoRequest);
 
@@ -40,6 +42,13 @@ public sealed class FloodReportExtraInfoRequestConsumer(
             {
                 logger.LogError("Reading {Contract} {MessageId} failed", ContractName, args.Message.MessageId);
                 await args.DeadLetterMessageAsync(args.Message, "Message could not be read", cancellationToken: args.CancellationToken);
+                return;
+            }
+
+            if (!message.Customer.HasFlag(_riskOptions.Customer))
+            {
+                logger.LogError("Ignoring {Contract} {MessageId} - other customer", ContractName, args.Message.MessageId);
+                await args.CompleteMessageAsync(args.Message, args.CancellationToken);
                 return;
             }
 
