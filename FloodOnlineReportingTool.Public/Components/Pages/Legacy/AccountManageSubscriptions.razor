@@ -16,7 +16,7 @@
 
 @code {
     [Parameter]
-    public string ContactUserID { get; set; } = string.Empty;
+    public string? ContactUserID { get; set; }
 
     [Inject]
     private ILogger<AccountManageSubscriptions> Logger { get; set; } = default!;
@@ -24,6 +24,6 @@
     protected override void OnInitialized()
     {
         base.OnInitialized();
-        Logger.LogWarning("Legacy account manage subscriptions page loaded");
+        Logger.LogWarning("Legacy account manage subscriptions page loaded for ContactUserID: {ContactUserID}", ContactUserID);
     }
 }

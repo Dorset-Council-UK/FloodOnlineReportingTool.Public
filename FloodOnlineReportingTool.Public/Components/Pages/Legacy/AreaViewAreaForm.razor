@@ -15,7 +15,7 @@
 
 @code {
     [Parameter]
-    public string AreaID { get; set; } = string.Empty;
+    public string? AreaID { get; set; }
     
     [Inject]
     private ILogger<AreaViewAreaForm> Logger { get; set; } = default!;
@@ -23,6 +23,6 @@
     protected override void OnInitialized()
     {
         base.OnInitialized();
-        Logger.LogWarning("Legacy view area page loaded");
+        Logger.LogWarning("Legacy view area page loaded for AreaID: {AreaID}", AreaID);
     }
 }

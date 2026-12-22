@@ -14,12 +14,15 @@
 <p>Or <GdsLink Href="@FloodReportPages.Home.Url">@FloodReportPages.Home.Title.ToLowerInvariant()</GdsLink>.</p>
 
 @code {
+    [SupplyParameterFromQuery]
+    private string? Token { get; set; }
+
     [Inject]
     private ILogger<ContactsFindContact> Logger { get; set; } = default!;
 
     protected override void OnInitialized()
     {
         base.OnInitialized();
-        Logger.LogWarning("Legacy find contact page loaded");
+        Logger.LogWarning("Legacy find contact page loaded with Token: {Token}", Token);
     }
 }
