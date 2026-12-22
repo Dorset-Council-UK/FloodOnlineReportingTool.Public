@@ -14,7 +14,7 @@
       "dotnetRunMessages": true,
       "launchBrowser": true,
       "applicationUrl": "https://localhost:7039;http://localhost:5039",
-      "launchUrl": "https://localhost:7039/report-flooding",
+      "launchUrl": "https://localhost:7039",
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Development"
       }
@@ -24,7 +24,7 @@
       "dotnetRunMessages": true,
       "launchBrowser": true,
       "applicationUrl": "https://localhost:7039;http://localhost:5039",
-      "launchUrl": "https://localhost:7039/report-flooding/test",
+      "launchUrl": "https://localhost:7039/test",
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Development"
       }
@@ -41,7 +41,7 @@
       "dotnetRunMessages": true,
       "launchBrowser": true,
       "applicationUrl": "https://localhost:7039;http://localhost:5039",
-      "launchUrl": "https://localhost:7039/report-flooding/scalar",
+      "launchUrl": "https://localhost:7039/scalar",
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Development"
       }
@@ -51,7 +51,7 @@
       "dotnetRunMessages": true,
       "launchBrowser": true,
       "applicationUrl": "https://localhost:7039;http://localhost:5039",
-      "launchUrl": "https://localhost:7039/report-flooding/swagger",
+      "launchUrl": "https://localhost:7039/swagger",
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Development"
       }
