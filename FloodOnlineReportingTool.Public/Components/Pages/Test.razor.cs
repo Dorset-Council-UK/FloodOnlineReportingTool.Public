@@ -14,11 +14,13 @@ using FloodOnlineReportingTool.Public.Authentication;
 using FloodOnlineReportingTool.Public.Models;
 using FloodOnlineReportingTool.Public.Models.FloodReport.Create;
 using FloodOnlineReportingTool.Public.Models.Order;
+using FloodOnlineReportingTool.Public.Options;
 using FloodOnlineReportingTool.Public.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Server.ProtectedBrowserStorage;
+using Microsoft.Extensions.Options;
 using System.Security.Claims;
 
 namespace FloodOnlineReportingTool.Public.Components.Pages;
@@ -37,7 +39,8 @@ public partial class Test(
     IAuthorizationService authorizationService,
     NavigationManager navigationManager,
     IGovNotifyClient govNotifyClient,
-    IHostEnvironment environment
+    IHostEnvironment environment,
+    IOptions<PublicOptions> options
 ) : IAsyncDisposable
 {
     [CascadingParameter]
@@ -415,7 +418,7 @@ public partial class Test(
     private async Task FloodReportSources_CreateTestConfirmation()
     {
         var viewUriBase = navigationManager.ToAbsoluteUri($"{FloodReportPages.Details.Url}/");
-        var createResult = await floodReportSourceRepository.Create(testService.TestData_EligibilityCheckDto, viewUriBase, _cts.Token);
+        var createResult = await floodReportSourceRepository.Create(testService.TestData_EligibilityCheckDto, viewUriBase, options.Value.Customer, _cts.Token);
         if (!createResult.IsSuccess)
         {
             logger.LogError("Failed to create a test flood report source.");
@@ -466,7 +469,7 @@ public partial class Test(
     {
         // flood report source
         var viewUriBase = navigationManager.ToAbsoluteUri($"{FloodReportPages.Details.Url}/");
-        var createReportResult = await floodReportSourceRepository.Create(testService.TestData_EligibilityCheckDto, viewUriBase, _cts.Token);
+        var createReportResult = await floodReportSourceRepository.Create(testService.TestData_EligibilityCheckDto, viewUriBase, options.Value.Customer, _cts.Token);
         if (!createReportResult.IsSuccess)
         {
             logger.LogError("Failed to create a test flood report source for investigation.");
@@ -540,13 +543,13 @@ public partial class Test(
     }
     private async Task OutboxMessage_FloodReportSourceCreated_Add(MessageStatus messageStatus)
     {
-        _ = await testService.TestOutboxMessage_FloodReportSourceCreated(messageStatus, _cts.Token)
+        _ = await testService.TestOutboxMessage_FloodReportSourceCreated(messageStatus, options.Value.Customer, _cts.Token)
             ?? throw new Exception("Failed to create a test outbox message.");
         await OutboxMessage_GetCounts();
     }
     private async Task OutboxMessage_FloodReportSourceUpdated_Add(MessageStatus messageStatus)
     {
-        _ = await testService.TestOutboxMessage_FloodReportSourceUpdated(messageStatus, _cts.Token)
+        _ = await testService.TestOutboxMessage_FloodReportSourceUpdated(messageStatus, options.Value.Customer, _cts.Token)
             ?? throw new Exception("Failed to create a test outbox message.");
         await OutboxMessage_GetCounts();
     }

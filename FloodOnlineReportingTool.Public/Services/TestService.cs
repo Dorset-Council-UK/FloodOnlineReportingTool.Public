@@ -259,7 +259,7 @@ internal sealed class TestService(
         }
     }
 
-    public async Task<OutboxMessage?> TestOutboxMessage_FloodReportSourceCreated(MessageStatus messageStatus, CancellationToken cancellationToken)
+    public async Task<OutboxMessage?> TestOutboxMessage_FloodReportSourceCreated(MessageStatus messageStatus, Customer customer, CancellationToken cancellationToken)
     {
         if (!environment.IsDevelopment())
         {
@@ -275,7 +275,8 @@ internal sealed class TestService(
             EligibilityCheckRecord: TestData_EligibilityCheckRecord,
             HasInvestigation: false,
             HasContacts: false,
-            ContactRecordTypes: []
+            ContactRecordTypes: [],
+            customer
         );
 
         OutboxMessage outboxMessage = new()
@@ -294,7 +295,7 @@ internal sealed class TestService(
         return outboxMessage;
     }
 
-    public async Task<OutboxMessage?> TestOutboxMessage_FloodReportSourceUpdated(MessageStatus messageStatus, CancellationToken cancellationToken)
+    public async Task<OutboxMessage?> TestOutboxMessage_FloodReportSourceUpdated(MessageStatus messageStatus, Customer customer, CancellationToken cancellationToken)
     {
         if (!environment.IsDevelopment())
         {
@@ -307,7 +308,8 @@ internal sealed class TestService(
             RecordStatusUpdate: Guid.Empty, // TODO: When FloodReportRepository.Update is used, create a real record status update and use its ID here
             EligibilityCheckRecord: TestData_EligibilityCheckRecord,
             ActionStatusUpdates: [],
-            Id: Guid.CreateVersion7()
+            Id: Guid.CreateVersion7(),
+            customer
         );
 
         OutboxMessage outboxMessage = new()
