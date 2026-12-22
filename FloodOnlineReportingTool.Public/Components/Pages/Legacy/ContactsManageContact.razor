@@ -1,0 +1,32 @@
+﻿@page "/Contacts/ManageContact"
+@* /Contacts/ManageContact is a legacy SWIM url *@
+
+<PageTitle>Legacy manage contact page</PageTitle>
+
+<GdsHeading Level="1">Legacy manage contact page</GdsHeading>
+
+<GdsWarning Text="The flood reporting service has changed" />
+
+<p>You followed a link to the manage contact page for the previous flood reporting system.</p>
+<p>The new system does not currently have a manage contact page.</p>
+
+<p>You can go to the <GdsLink Href="@GeneralPages.Home.Url">@GeneralPages.Home.Title.ToLowerInvariant()</GdsLink> page.</p>
+<p>Or <GdsLink Href="@FloodReportPages.Home.Url">@FloodReportPages.Home.Title.ToLowerInvariant()</GdsLink>.</p>
+<p>Or <GdsLink Href="@FloodReportPages.Overview.Url">@FloodReportPages.Overview.Title.ToLowerInvariant()</GdsLink>.</p>
+
+@code {
+    [SupplyParameterFromQuery(Name = "GUID")]
+    public string? ContactID { get; set; }
+
+    [SupplyParameterFromQuery]
+    public string? Token { get; set; }
+    
+    [Inject]
+    private ILogger<ContactsManageContact> Logger { get; set; } = default!;
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        Logger.LogWarning("Legacy manage contact page loaded");
+    }
+}

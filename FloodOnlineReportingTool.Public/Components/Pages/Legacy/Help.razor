@@ -1,0 +1,25 @@
+﻿@page "/Help"
+@* /Help is a legacy SWIM url*@
+
+<PageTitle>Legacy help page</PageTitle>
+
+<GdsHeading Level="1">Legacy help page</GdsHeading>
+
+<GdsWarning Text="The flood reporting service has changed" />
+
+<p>You followed a link to the help page for the previous flood reporting system.</p>
+<p>The new system does not currently have a help page.</p>
+
+<p>You can go to the <GdsLink Href="@GeneralPages.Home.Url">@GeneralPages.Home.Title.ToLowerInvariant()</GdsLink> page.</p>
+<p>Or <GdsLink Href="@FloodReportPages.Home.Url">@FloodReportPages.Home.Title.ToLowerInvariant()</GdsLink>.</p>
+
+@code {
+    [Inject]
+    private ILogger<Help> Logger { get; set; } = default!;
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        Logger.LogWarning("Legacy help page loaded");
+    }
+}

@@ -1,0 +1,29 @@
+﻿@page "/Management/Point"
+@page "/Management/Point/{PointID}"
+@* /Management/Point is a legacy SWIM url *@
+
+<PageTitle>Legacy management point page</PageTitle>
+
+<GdsHeading Level="1">Legacy management point page</GdsHeading>
+
+<GdsWarning Text="The flood reporting service has changed" />
+
+<p>You followed a link to the management point page for the previous flood reporting system.</p>
+<p>The new system does not currently have a management point page.</p>
+
+<p>You can go to the <GdsLink Href="@GeneralPages.Home.Url">@GeneralPages.Home.Title.ToLowerInvariant()</GdsLink> page.</p>
+<p>Or <GdsLink Href="@FloodReportPages.Home.Url">@FloodReportPages.Home.Title.ToLowerInvariant()</GdsLink>.</p>
+
+@code {
+    [Parameter]
+    public string? PointID { get; set; }
+    
+    [Inject]
+    private ILogger<ManagementPoint> Logger { get; set; } = default!;
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        Logger.LogWarning("Legacy management point page loaded");
+    }
+}
