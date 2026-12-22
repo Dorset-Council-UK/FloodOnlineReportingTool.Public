@@ -88,6 +88,25 @@ internal static class AccountEndpoints
         return TypedResults.Challenge(properties, [CookieAuthenticationDefaults.AuthenticationScheme, OpenIdConnectDefaults.AuthenticationScheme]);
     }
 
+    /// <summary>
+    /// Legacy login endpoint for SWIM. This endpoint is retained for backward compatibility and should be removed once all clients have migrated to the new login flow.
+    /// </summary>
+    internal static Results<ChallengeHttpResult, UnauthorizedHttpResult, ForbidHttpResult, BadRequest> LegacyLogin(
+        IOptions<GISOptions> options,
+        ILoggerFactory loggerFactory,
+        string? redirectUri,
+        string? loginHint,
+        string? domainHint,
+        string? prompt
+    )
+    {
+        loggerFactory
+            .CreateLogger("AccountEndpoints")
+            .LogWarning("Legacy login endpoint accessed. This endpoint is deprecated and should be removed once all clients have migrated to the new login flow.");
+
+        return SignIn(options, loggerFactory, redirectUri, loginHint, domainHint, prompt);
+    }
+
     internal static IResult StepUp(HttpContext context, string? returnUrl)
     {
         var destination = LocalStepUpDestination(context, returnUrl);
