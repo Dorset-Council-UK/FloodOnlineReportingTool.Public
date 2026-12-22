@@ -1,5 +1,6 @@
 ﻿using Azure.Messaging.ServiceBus;
 using FloodOnlineReportingTool.Contracts;
+using FloodOnlineReportingTool.Contracts.Shared;
 using FloodOnlineReportingTool.Contracts.Topics;
 using FloodOnlineReportingTool.Database.Models.Flood;
 using FloodOnlineReportingTool.Database.Models.ResultModels;
@@ -145,7 +146,7 @@ public class FloodReportExtraInfoRequestConsumerTests
         var messagingOptions = Substitute.For<IOptions<MessagingOptions>>();
         var consumer = new FloodReportExtraInfoRequestConsumer(_logger, _serviceScopeFactory, messagingOptions);
 
-        var floodReportExtraInfoRequest = new FloodReportExtraInfoRequest("REF-123", DateTimeOffset.UtcNow);
+        var floodReportExtraInfoRequest = new FloodReportExtraInfoRequest("REF-123", DateTimeOffset.UtcNow, Customer.EnvironmentAgency);
         var message = ServiceBusModelFactory.ServiceBusReceivedMessage(body: BinaryData.FromObjectAsJson(floodReportExtraInfoRequest, JsonSerializerOptions.Web));
         var args = Substitute.For<ProcessMessageEventArgs>(message, Substitute.For<ServiceBusReceiver>(), TestContext.Current.CancellationToken);
         args.DeadLetterMessageAsync(default, default, default, TestContext.Current.CancellationToken).ReturnsForAnyArgs(Task.CompletedTask);
@@ -171,7 +172,7 @@ public class FloodReportExtraInfoRequestConsumerTests
         });
         var consumer = new FloodReportExtraInfoRequestConsumer(_logger, _serviceScopeFactory, messagingOptions);
 
-        var floodReportExtraInfoRequest = new FloodReportExtraInfoRequest("REF-123", DateTimeOffset.UtcNow);
+        var floodReportExtraInfoRequest = new FloodReportExtraInfoRequest("REF-123", DateTimeOffset.UtcNow, Customer.EnvironmentAgency);
         var message = ServiceBusModelFactory.ServiceBusReceivedMessage(body: BinaryData.FromObjectAsJson(floodReportExtraInfoRequest, JsonSerializerOptions.Web));
         var args = Substitute.For<ProcessMessageEventArgs>(message, Substitute.For<ServiceBusReceiver>(), TestContext.Current.CancellationToken);
         args.CompleteMessageAsync(default, TestContext.Current.CancellationToken).ReturnsForAnyArgs(Task.CompletedTask);

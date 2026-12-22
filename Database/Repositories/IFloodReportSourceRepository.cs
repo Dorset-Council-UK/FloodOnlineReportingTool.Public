@@ -1,4 +1,5 @@
-﻿using FloodOnlineReportingTool.Database.Models.Eligibility;
+﻿using FloodOnlineReportingTool.Contracts.Shared;
+using FloodOnlineReportingTool.Database.Models.Eligibility;
 using FloodOnlineReportingTool.Database.Models.Flood;
 using FloodOnlineReportingTool.Database.Models.ResultModels;
 
@@ -80,21 +81,21 @@ public interface IFloodReportSourceRepository
     ///     <para>Publishes a message to the message system.</para>
     /// </summary>
     /// <returns>A result pattern with the created flood report source, or a list of errors.</returns>
-    Task<Result<FloodReportSource>> Create(EligibilityCheckDto dto, Uri viewUriBase, CancellationToken ct); // CreateWithEligiblityCheck
+    Task<Result<FloodReportSource>> Create(EligibilityCheckDto dto, Uri viewUriBase, Customer customer, CancellationToken ct); // CreateWithEligiblityCheck
 
     /// <summary>
     ///     <para>Updates a flood report source with new eligibility check information.</para>
     ///     <para>Publishes a message to the message system.</para>
     /// </summary>
     /// <returns>A result pattern with the updated flood report source, or a list of errors.</returns>
-    Task<Result<FloodReportSource?>> Update(Guid eligibilityCheckId, EligibilityCheckDto dto, Guid status, Uri viewUriBase, CancellationToken ct);
+    Task<Result<FloodReportSource?>> Update(Guid eligibilityCheckId, EligibilityCheckDto dto, Guid status, Uri viewUriBase, Customer customer, CancellationToken ct);
 
     /// <summary>
     ///     <para>Updates a users flood report source with new eligibility check information.</para>
     ///     <para>Publishes a message to the message system.</para>
     /// </summary>
     /// <returns>A result pattern with the users updated flood report source, or a list of errors.</returns>
-    Task<Result<FloodReportSource?>> Update(string userId, Guid eligibilityCheckId, EligibilityCheckDto dto, Guid status, Uri viewUriBase, CancellationToken ct);
+    Task<Result<FloodReportSource?>> Update(string userId, Guid eligibilityCheckId, EligibilityCheckDto dto, Guid status, Uri viewUriBase, Customer customer, CancellationToken ct);
 
     /// <summary>
     /// Update the flood report source
