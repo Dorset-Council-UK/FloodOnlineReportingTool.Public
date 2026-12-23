@@ -20,6 +20,10 @@ builder.AddKeyVaults();
 string? pathBase = builder.AddGISOptions();
 var azureBlobStorageOptions = builder.AddOptions_Required<AzureBlobStorageOptions>(AzureBlobStorageOptions.SectionName);
 builder.AddOptions_Required<PublicOptions>(PublicOptions.SectionName);
+builder.Services.AddOptions<PublicOptions>()
+    .Validate(options => options.AllowedLocalAuthorities.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Length > 0,
+        "'Public:AllowedLocalAuthorities' must contain at least one local authority name.")
+    .ValidateOnStart();
 builder.AddOptions_Required<BrandingOptions>(BrandingOptions.SectionName);
 
 // Configure authentication 
