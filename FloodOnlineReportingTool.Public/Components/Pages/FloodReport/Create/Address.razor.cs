@@ -5,10 +5,12 @@ using FloodOnlineReportingTool.Database.Repositories;
 using FloodOnlineReportingTool.Public.Models;
 using FloodOnlineReportingTool.Public.Models.FloodReport.Create;
 using FloodOnlineReportingTool.Public.Models.Order;
+using FloodOnlineReportingTool.Public.Options;
 using GdsBlazorComponents;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.AspNetCore.Components.Server.ProtectedBrowserStorage;
+using Microsoft.Extensions.Options;
 
 namespace FloodOnlineReportingTool.Public.Components.Pages.FloodReport.Create;
 
@@ -16,7 +18,8 @@ public partial class Address(
     ILogger<Address> logger,
     ISearchRepository searchRepository,
     ProtectedSessionStorage protectedSessionStorage,
-    NavigationManager navigationManager
+    NavigationManager navigationManager,
+    IOptions<PublicOptions> publicOptions
 ) : IAsyncDisposable
 {
     // Page order properties
@@ -35,6 +38,8 @@ public partial class Address(
     private EditContext _editContext = default!;
     private readonly CancellationTokenSource _cts = new();
     private bool _isSearching = true;
+    private bool _hasOutOfRangeAddresses;
+    private bool _hasUnknownAuthorityAddresses;
     private IList<ApiAddress> _addresses = [];
 
     public async ValueTask DisposeAsync()
@@ -156,6 +161,9 @@ public partial class Address(
     /// </summary>
     private async Task<IList<ApiAddress>> AddressSearch()
     {
+        _hasOutOfRangeAddresses = false;
+        _hasUnknownAuthorityAddresses = false;
+
         if (string.IsNullOrWhiteSpace(Model.Postcode) && !Model.IsAddress)
         {
             logger.LogDebug("Non address query so not searching");
@@ -176,7 +184,16 @@ public partial class Address(
 
             _isSearching = true;
             var referer = navigationManager.ToAbsoluteUri("");
-            return await searchRepository.AddressSearch(Model.Postcode, SearchAreaOptions.dorset, referer, _cts.Token);
+            var results = await searchRepository.AddressSearch(Model.Postcode, SearchAreaOptions.uk, referer, _cts.Token);
+            var filtered = AddressSearchResults.Filter(results, publicOptions.Value.AllowedLocalAuthorities);
+            _hasOutOfRangeAddresses = filtered.HasOutOfRangeAddresses;
+            _hasUnknownAuthorityAddresses = filtered.HasUnknownAuthorityAddresses;
+            if (_hasUnknownAuthorityAddresses)
+            {
+                logger.LogWarning("Address search returned results without a local authority name");
+            }
+
+            return filtered.Addresses;
         }
         catch (ConfigurationMissingException ex)
         {

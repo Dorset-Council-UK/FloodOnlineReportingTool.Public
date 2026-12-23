@@ -271,6 +271,8 @@ The footer is customizable through the `Branding` section in the web application
 
 The project integrates with the Dorset Council Address API. This is customizable via the `GIS` section in your configuration.
 
+`Public:AllowedLocalAuthorities` is a required comma-separated list of the exact `LocalAuthorityName` values returned by the address API for the flood-reporting area. Matching ignores case and surrounding whitespace. The default is `Dorset`; confirm it matches the API's actual response and set the appropriate values for each deployment (for example, `Public__AllowedLocalAuthorities` in App Service). Because commas separate names, an authority name containing a comma cannot be represented by this setting. Results with no authority name cannot be verified and are not offered. This filter applies only to the main address search, not temporary addresses or map locations.
+
 For messaging, the separate `Messaging` project allows you to optionally choose if you want to run the inbox and outbox.
 
 ## Further Help
