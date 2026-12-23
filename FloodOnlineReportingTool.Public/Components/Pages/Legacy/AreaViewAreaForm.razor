@@ -1,0 +1,28 @@
+﻿@page "/Area/ViewAreaForm/{AreaID}"
+@* /Area/ViewAreaForm is a legacy SWIM url *@
+
+<PageTitle>Legacy view area page</PageTitle>
+
+<GdsHeading Level="1">Legacy view area page</GdsHeading>
+
+<GdsWarning Text="The flood reporting service has changed" />
+
+<p>You followed a link to the view area page for the previous flood reporting system.</p>
+<p>The new system does not currently have a view area page.</p>
+
+<p>You can go to the <GdsLink Href="@GeneralPages.Home.Url">@GeneralPages.Home.Title.ToLowerInvariant()</GdsLink> page.</p>
+<p>Or <GdsLink Href="@FloodReportPages.Home.Url">@FloodReportPages.Home.Title.ToLowerInvariant()</GdsLink>.</p>
+
+@code {
+    [Parameter]
+    public string? AreaID { get; set; }
+    
+    [Inject]
+    private ILogger<AreaViewAreaForm> Logger { get; set; } = default!;
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        Logger.LogWarning("Legacy view area page loaded for AreaID: {AreaID}", AreaID);
+    }
+}
