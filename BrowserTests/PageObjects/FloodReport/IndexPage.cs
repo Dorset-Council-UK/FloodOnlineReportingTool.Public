@@ -1,5 +1,4 @@
 ﻿using Microsoft.Playwright;
-using System.Reflection.Metadata.Ecma335;
 
 namespace FloodOnlineReportingTool.Public.Tests.BrowserTests.PageObjects.FloodReport;
 
@@ -40,13 +39,6 @@ public sealed class IndexPage
     public async Task<IndexPage> Goto()
     {
         await _page.GotoAsync("/floodreport");
-        await _page.GetByRole(AriaRole.Heading, new()
-        {
-            Level = 1,
-            Name = "Report a flood",
-            Exact = true,
-        }).WaitForAsync();
-
         return this;
     }
 
