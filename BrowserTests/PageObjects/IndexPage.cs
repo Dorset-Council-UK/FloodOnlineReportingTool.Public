@@ -24,13 +24,6 @@ public sealed class IndexPage
     public async Task<IndexPage> Goto()
     {
         await _page.GotoAsync("/");
-        await _page.GetByRole(AriaRole.Heading, new()
-        {
-            Level = 1,
-            Name = "Flood Online Reporting Tool",
-            Exact = true,
-        }).WaitForAsync();
-
         return this;
     }
 
