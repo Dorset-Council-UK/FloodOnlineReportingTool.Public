@@ -1,7 +1,7 @@
 # Docs for the Azure Web Apps Deploy action: https://github.com/Azure/webapps-deploy
 # More GitHub Actions for Azure: https://github.com/Azure/actions
 
-name: Build and deploy to Azure
+name: Build and deploy to Azure Dorset
 
 on:
   release:
@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   build:
-    if: github.event_name == 'release' && github.event.action == 'released' && github.event.release.prerelease == false && endsWith(github.event.release.tag_name, '-dorset')
+    if: github.event_name == 'release' && github.event.action == 'released' && github.event.release.prerelease == false && (endsWith(github.event.release.tag_name, '-dorset') || endsWith(github.event.release.tag_name, '-all'))
     runs-on: ubuntu-latest
 
     steps:

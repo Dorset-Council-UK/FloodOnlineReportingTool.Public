@@ -39,6 +39,7 @@ public class PublicDbContext(DbContextOptions<PublicDbContext> options) : DbCont
     public DbSet<FailedImport> FailedImports { get; set; } // Table to track failed imports
 
     public DbSet<InvestigationPeakDepth> InvestigationPeakDepths { get; set; } // Table to track investigation peak depths
+    public virtual DbSet<GovNotifyMessage> GovNotifyMessages { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

@@ -2,19 +2,25 @@
 using FloodOnlineReportingTool.Contracts;
 using FloodOnlineReportingTool.Contracts.Topics;
 using FloodOnlineReportingTool.Database.Repositories;
+using Messaging.Options;
+using Microsoft.Extensions.Options;
 using System.Text.Json;
 
 namespace Messaging.Consumers;
 
 public sealed class FloodReportSourceVerifyContactConsumer(
     ILogger<FloodReportSourceVerifyContactConsumer> logger,
-    IConfiguration configuration,
-    IServiceScopeFactory scopeFactory
+    IServiceScopeFactory scopeFactory,
+    IOptions<MessagingOptions> messagingOptions,
+    IOptions<PublicOptions> riskManagementOptions
 ) : IInboxConsumer
 {
+    private readonly MessagingOptions _options = messagingOptions.Value;
+    private readonly PublicOptions _riskOptions = riskManagementOptions.Value;
+
     public string ContractName => nameof(FloodReportSourceVerifyContact);
 
-    public string TopicName => $"{TopicNames.FloodReportSourceVerifyContact}{configuration["Messaging:TopicSuffix"]?.Trim()}";
+    public string TopicName => $"{TopicNames.FloodReportSourceVerifyContact}{_options.TopicSuffix}";
 
     public ServiceBusProcessorOptions ProcessorOptions => new()
     {
@@ -35,6 +41,13 @@ public sealed class FloodReportSourceVerifyContactConsumer(
             {
                 logger.LogError("Reading {Contract} {MessageId} failed", ContractName, args.Message.MessageId);
                 await args.DeadLetterMessageAsync(args.Message, "Message could not be read", cancellationToken: args.CancellationToken);
+                return;
+            }
+
+            if (!message.Customer.HasFlag(_riskOptions.Customer))
+            {
+                logger.LogError("Ignoring {Contract} {MessageId} - other customer", ContractName, args.Message.MessageId);
+                await args.CompleteMessageAsync(args.Message, args.CancellationToken);
                 return;
             }
 

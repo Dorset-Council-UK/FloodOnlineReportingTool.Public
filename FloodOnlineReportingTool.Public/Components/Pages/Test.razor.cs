@@ -8,6 +8,8 @@ using FloodOnlineReportingTool.Database.Models.Messaging;
 using FloodOnlineReportingTool.Database.Models.Results;
 using FloodOnlineReportingTool.Database.Repositories;
 using FloodOnlineReportingTool.Database.Services;
+using FloodOnlineReportingTool.GovNotify.Models;
+using FloodOnlineReportingTool.GovNotify.Services;
 using FloodOnlineReportingTool.Public.Authentication;
 using FloodOnlineReportingTool.Public.Models;
 using FloodOnlineReportingTool.Public.Models.FloodReport.Create;
@@ -29,15 +31,16 @@ public partial class Test(
     ProtectedSessionStorage protectedSessionStorage,
     SessionStateService sessionStateService,
     ITestService testService,
-    IGovNotifyEmailSender govNotifyEmailSender,
     IContactRecordRepository contactRepository,
     IFloodReportSourceRepository floodReportSourceRepository,
     IInvestigationRepository investigationRepository,
     IOutboxMessageService outboxMessageService,
-    IOptions<GovNotifyOptions> govNotifyOptions,
     ISubscribeRecordRepository subscribeRecordRepository,
     IAuthorizationService authorizationService,
-    NavigationManager navigationManager
+    NavigationManager navigationManager,
+    IGovNotifyClient govNotifyClient,
+    IHostEnvironment environment,
+    IOptions<PublicOptions> options
 ) : IAsyncDisposable
 {
     [CascadingParameter]
@@ -125,8 +128,6 @@ public partial class Test(
     private int _outboxMessageCountFailed;
 
     // Notifications
-    private string? _notificationTestEmailAddress;
-    private bool _notificationHasTestNotification;
     private string _requestMoreReference = string.Empty;
     private string? _requestMoreMessage;
     private bool _requestMoreFailed;
@@ -190,11 +191,6 @@ public partial class Test(
 
             // Outbox messages
             await OutboxMessage_GetCounts();
-
-            // Notifications
-            var options = govNotifyOptions.Value;
-            _notificationTestEmailAddress = options.TestEmail;
-            _notificationHasTestNotification = !string.IsNullOrWhiteSpace(options.Templates.TestNotification);
         }
     }
 
@@ -223,10 +219,29 @@ public partial class Test(
 
     private async Task Notifcation_SendTest()
     {
-        if (!string.IsNullOrWhiteSpace(_notificationTestEmailAddress))
+        string? emailAddress = null;
+        if (AuthenticationState is not null)
         {
-            _ = await govNotifyEmailSender.SendTestNotification(_notificationTestEmailAddress, "This is a test of the FORT notification system - public reporting project.", _cts.Token);
+            var authState = await AuthenticationState;
+            if (authState.User.Identity?.IsAuthenticated is true)
+            {
+                emailAddress = authState.User.Email;
+            }
         }
+
+        if (string.IsNullOrWhiteSpace(emailAddress))
+        {
+            logger.LogWarning("Cannot send test notification because the authenticated user does not have a valid email address.");
+            throw new InvalidOperationException("Cannot send test notification because the authenticated user does not have a valid email address.");
+        }
+
+        TestNotification notification = new()
+        {
+            EmailAddress = emailAddress,
+            FromDevelopment = environment.IsDevelopment(),
+            TestMessage = "This is a test of the FORT notification system - public reporting project.",
+        };
+        await govNotifyClient.SendTestNotification(notification);
     }
 
     private async Task Notifcation_RequestMoreSendTest()
@@ -248,8 +263,9 @@ public partial class Test(
         _requestMoreInProgress = true;
         try
         {
+            Uri investigationUrl = new(new Uri(navigationManager.BaseUri), $"{InvestigationPages.Home.Url}/{_requestMoreReference.Trim()}");
             var result = await floodReportSourceRepository.Update(
-                _requestMoreReference.Trim(), RecordStatusIds.ActionNeeded, _cts.Token);
+                _requestMoreReference.Trim(), RecordStatusIds.ActionNeeded, investigationUrl, ct: _cts.Token);
             _requestMoreFailed = !result.IsSuccess;
             _requestMoreMessage = result.IsSuccess
                 ? "The status was updated and the notification was sent."
@@ -402,7 +418,7 @@ public partial class Test(
     private async Task FloodReportSources_CreateTestConfirmation()
     {
         var viewUriBase = navigationManager.ToAbsoluteUri($"{FloodReportPages.Details.Url}/");
-        var createResult = await floodReportSourceRepository.Create(testService.TestData_EligibilityCheckDto, viewUriBase, _cts.Token);
+        var createResult = await floodReportSourceRepository.Create(testService.TestData_EligibilityCheckDto, viewUriBase, options.Value.Customer, _cts.Token);
         if (!createResult.IsSuccess)
         {
             logger.LogError("Failed to create a test flood report source.");
@@ -453,7 +469,7 @@ public partial class Test(
     {
         // flood report source
         var viewUriBase = navigationManager.ToAbsoluteUri($"{FloodReportPages.Details.Url}/");
-        var createReportResult = await floodReportSourceRepository.Create(testService.TestData_EligibilityCheckDto, viewUriBase, _cts.Token);
+        var createReportResult = await floodReportSourceRepository.Create(testService.TestData_EligibilityCheckDto, viewUriBase, options.Value.Customer, _cts.Token);
         if (!createReportResult.IsSuccess)
         {
             logger.LogError("Failed to create a test flood report source for investigation.");
@@ -527,13 +543,13 @@ public partial class Test(
     }
     private async Task OutboxMessage_FloodReportSourceCreated_Add(MessageStatus messageStatus)
     {
-        _ = await testService.TestOutboxMessage_FloodReportSourceCreated(messageStatus, _cts.Token)
+        _ = await testService.TestOutboxMessage_FloodReportSourceCreated(messageStatus, options.Value.Customer, _cts.Token)
             ?? throw new Exception("Failed to create a test outbox message.");
         await OutboxMessage_GetCounts();
     }
     private async Task OutboxMessage_FloodReportSourceUpdated_Add(MessageStatus messageStatus)
     {
-        _ = await testService.TestOutboxMessage_FloodReportSourceUpdated(messageStatus, _cts.Token)
+        _ = await testService.TestOutboxMessage_FloodReportSourceUpdated(messageStatus, options.Value.Customer, _cts.Token)
             ?? throw new Exception("Failed to create a test outbox message.");
         await OutboxMessage_GetCounts();
     }

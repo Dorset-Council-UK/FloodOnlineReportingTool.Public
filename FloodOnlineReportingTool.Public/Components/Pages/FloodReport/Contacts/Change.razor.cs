@@ -2,6 +2,8 @@
 using FloodOnlineReportingTool.Database.Models.Contact.Subscribe;
 using FloodOnlineReportingTool.Database.Repositories;
 using FloodOnlineReportingTool.Database.Services;
+using FloodOnlineReportingTool.GovNotify.Models;
+using FloodOnlineReportingTool.GovNotify.Services;
 using FloodOnlineReportingTool.Public.Authentication;
 using FloodOnlineReportingTool.Public.Models.FloodReport.Contact;
 using FloodOnlineReportingTool.Public.Models.Order;
@@ -21,8 +23,9 @@ public partial class Change(
     IContactRecordRepository contactRepository,
     ISubscribeRecordRepository subscribeRecordRepository,
     SessionStateService scopedSessionStorage,
-    IGovNotifyEmailSender govNotifyEmailSender,
-    SubscriptionInvitationService invitationService
+    SubscriptionInvitationService invitationService,
+    IGovNotifyClient govNotifyClient,
+    IHostEnvironment environment
 ) : IPageOrder, IAsyncDisposable
 {
 
@@ -341,15 +344,15 @@ public partial class Change(
 
     private async Task SendEmailVerificationAsync(SubscribeRecord subscription)
     {
-        var expiry = subscription.VerificationExpiryUtc ?? throw new InvalidOperationException("The contact invitation has no expiry.");
-
-        await govNotifyEmailSender.SendEmailVerificationLinkNotification(
-            subscription.EmailAddress,
-            subscription.ContactName,
-            requesterName: (await AuthenticationState!).User.DisplayName,
-            verificationLink: invitationService.CreateLink(subscription),
-            expiry
-        );
+        EmailVerificationLinkNotification notification = new()
+        {
+            EmailAddress = subscription.EmailAddress,
+            FromDevelopment = environment.IsDevelopment(),
+            ContactDisplayName = subscription.ContactName,
+            RequesterName = (await AuthenticationState!).User.DisplayName,
+            VerifyLink = new Uri(invitationService.CreateLink(subscription)),
+        };
+        await govNotifyClient.SendEmailVerificationLinkNotification(notification);
     }
 
 }

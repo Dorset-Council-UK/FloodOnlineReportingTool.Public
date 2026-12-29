@@ -17,8 +17,14 @@ builder.AddServiceDefaults();
 builder.AddKeyVaults();
 
 // Configure all the options.
-var gisOptions = builder.AddGISOptions();
+string? pathBase = builder.AddGISOptions();
 var azureBlobStorageOptions = builder.AddOptions_Required<AzureBlobStorageOptions>(AzureBlobStorageOptions.SectionName);
+builder.AddOptions_Required<PublicOptions>(PublicOptions.SectionName);
+builder.Services.AddOptions<PublicOptions>()
+    .Validate(options => options.AllowedLocalAuthorities.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Length > 0,
+        "'Public:AllowedLocalAuthorities' must contain at least one local authority name.")
+    .ValidateOnStart();
+builder.AddOptions_Required<BrandingOptions>(BrandingOptions.SectionName);
 
 // Configure authentication 
 var identityOptions = builder.AddOptions_Required<MicrosoftIdentityOptions>(Constants.AzureAd);
@@ -63,7 +69,10 @@ builder.Services.AddScoped<ITestService, TestService>();
 
 var app = builder.Build();
 
-app.UsePathBase($"/{gisOptions.PathBase}");
+if (!string.IsNullOrWhiteSpace(pathBase))
+{
+    app.UsePathBase($"/{pathBase}");
+}
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())

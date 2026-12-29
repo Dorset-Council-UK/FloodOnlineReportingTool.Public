@@ -1,14 +1,14 @@
 ﻿using FloodOnlineReportingTool.Contracts;
 using FloodOnlineReportingTool.Contracts.Shared;
 using FloodOnlineReportingTool.Database.DbContexts;
-using FloodOnlineReportingTool.Database.Models.Contact.Subscribe;
 using FloodOnlineReportingTool.Database.Models.Eligibility;
 using FloodOnlineReportingTool.Database.Models.Flood;
 using FloodOnlineReportingTool.Database.Models.Messaging;
 using FloodOnlineReportingTool.Database.Models.ResultModels;
 using FloodOnlineReportingTool.Database.Options;
-using FloodOnlineReportingTool.Database.Services;
+using FloodOnlineReportingTool.GovNotify.Models;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using System.Security.Cryptography;
@@ -21,7 +21,7 @@ public class FloodReportSourceRepository(
     ICommonRepository commonRepository,
     IOptions<GISOptions> options,
     IDbContextFactory<PublicDbContext> contextFactory,
-    IGovNotifyEmailSender govNotifyEmailSender
+    IHostEnvironment environment
 ) : IFloodReportSourceRepository
 {
     private readonly GISOptions _gisOptions = options.Value;
@@ -247,7 +247,7 @@ public class FloodReportSourceRepository(
 
     public async Task<(bool hasFloodReportSource, bool hasInvestigation, bool hasInvestigationStarted, DateTimeOffset? investigationCreatedUtc)> InvestigationBasicInformation(Guid floodReportSourceId, CancellationToken ct)
     {
-        logger.LogInformation("Getting flood report source details by ID: {FloodReportSourceId}", floodReportSourceId);
+        logger.LogInformation("Getting basic investigation details using flood report source ID: {FloodReportSourceId}", floodReportSourceId);
 
         // In simple terms only 2 fields are needed, StatusId and Investigation.CreatedUtc
         // Calling the standard ReportedByUser method is not efficient as it loads all related tables
@@ -281,7 +281,27 @@ public class FloodReportSourceRepository(
         return (true, hasInvestigation, HasInvestigationStarted(result.StatusId), investigationCreatedUtc);
     }
 
-    public async Task<Result<FloodReportSource>> Create(EligibilityCheckDto dto, Uri viewUriBase, CancellationToken ct)
+    public async Task<Guid?> FindIdByReference(string reference, CancellationToken ct)
+    {
+        logger.LogInformation("Finding flood report source ID by reference: {Reference}.", reference);
+
+        await using var context = await contextFactory.CreateDbContextAsync(ct);
+
+        Guid? floodReportSourceId = await context.FloodReportSources
+            .AsNoTracking()
+            .Where(frs => frs.Reference == reference)
+            .Select(frs => frs.Id)
+            .FirstOrDefaultAsync(ct);
+
+        if (floodReportSourceId is null || floodReportSourceId == Guid.Empty)
+        {
+            logger.LogWarning("No flood report source found for reference {Reference}.", reference);
+        }
+
+        return floodReportSourceId;
+    }
+
+    public async Task<Result<FloodReportSource>> Create(EligibilityCheckDto dto, Uri viewUriBase, Customer customer, CancellationToken ct)
     {
         logger.LogInformation("Creating a new flood report source with eligibility check.");
 
@@ -317,7 +337,8 @@ public class FloodReportSourceRepository(
                 .SelectMany(c => c.SubscribeRecords)
                 .Select(s => s.ContactType)
                 .Distinct(),
-            ]
+            ],
+            customer
         );
         OutboxMessage outboxMessage = new()
         {
@@ -342,7 +363,7 @@ public class FloodReportSourceRepository(
         }
     }
 
-    public async Task<Result<FloodReportSource?>> Update(Guid eligibilityCheckId, EligibilityCheckDto dto, Guid status, Uri viewUriBase, CancellationToken ct)
+    public async Task<Result<FloodReportSource?>> Update(Guid eligibilityCheckId, EligibilityCheckDto dto, Guid status, Uri viewUriBase, Customer customer, CancellationToken ct)
     {
         await using var context = await contextFactory.CreateDbContextAsync(ct);
 
@@ -374,7 +395,8 @@ public class FloodReportSourceRepository(
             status,
             EligibilityCheckRecord: null, // Temporary: this is going to be removed
             ActionStatusUpdates: [], // Temporary: this is going to be removed or changed
-            Id: floodReportSource.Id
+            Id: floodReportSource.Id,
+            customer
         );
         OutboxMessage outboxMessage = new()
         {
@@ -392,7 +414,7 @@ public class FloodReportSourceRepository(
         return Result<FloodReportSource?>.Success(floodReportSource);
     }
 
-    public async Task<Result<FloodReportSource?>> Update(string userId, Guid eligibilityCheckId, EligibilityCheckDto dto, Guid status, Uri viewUriBase, CancellationToken ct)
+    public async Task<Result<FloodReportSource?>> Update(string userId, Guid eligibilityCheckId, EligibilityCheckDto dto, Guid status, Uri viewUriBase, Customer customer, CancellationToken ct)
     {
         await using var context = await contextFactory.CreateDbContextAsync(ct);
 
@@ -426,7 +448,8 @@ public class FloodReportSourceRepository(
             status,
             EligibilityCheckRecord: null, // Temporary: this is going to be removed
             ActionStatusUpdates: [], // Temporary: this is going to be removed or changed
-            Id: floodReportSource.Id
+            Id: floodReportSource.Id,
+            customer
         );
         OutboxMessage outboxMessage = new()
         {
@@ -444,7 +467,7 @@ public class FloodReportSourceRepository(
         return Result<FloodReportSource?>.Success(floodReportSource);
     }
 
-    public async Task<Result<FloodReportSource?>> Update(string reference, Guid statusId, CancellationToken ct)
+    public async Task<Result<FloodReportSource?>> Update(string reference, Guid statusId, Uri? investigationUrl, CancellationToken ct)
     {
         await using var context = await contextFactory.CreateDbContextAsync(ct);
 
@@ -462,58 +485,70 @@ public class FloodReportSourceRepository(
         }
 
         floodReportSource.StatusId = statusId;
-
         context.Update(floodReportSource);
-        await context.SaveChangesAsync(ct);
-   
+
+        // email notifications
         if (statusId == RecordStatusIds.ActionNeeded)
         {
-            var owners = floodReportSource.ContactRecords
-                            .SelectMany(contact => contact.SubscribeRecords)
-                            .Where(subscription => subscription.IsRecordOwner)
-                            .Take(2)
-                            .ToArray();
+            if (investigationUrl is null)
+            {
+                logger.LogWarning("Investigation URL is null for flood report source reference {Reference}", reference);
+                return Result<FloodReportSource?>.Failure(["The investigation URL was not provided for notification."]);
+            }
 
-            if (owners.Length != 1 || string.IsNullOrWhiteSpace(owners[0].EmailAddress))
+            var owner = floodReportSource.ContactRecords
+                            .SelectMany(contact => contact.SubscribeRecords)
+                            .FirstOrDefault(subscription => subscription.IsRecordOwner && !string.IsNullOrWhiteSpace(subscription.EmailAddress));
+
+            if (owner is null)
             {
                 logger.LogWarning(
                     "Cannot send investigation request: report {Reference} does not have exactly one owner with an email address.",
                     reference);
 
-                return Result<FloodReportSource?>.Failure(
-                    ["The status was updated, but the report owner could not be identified for notification."]);
+                return Result<FloodReportSource?>.Failure(["The report owner could not be identified for notification."]);
             }
 
-            var owner = owners[0];
-
-            await govNotifyEmailSender.SendInvestigationRequestNotification(
-                floodReportSource.Reference,
-                owner.ContactName,
-                owner.EmailAddress,
-                floodReportSource.Id,
-                floodReportSource.CreatedUtc
-            );
-
-            var carbonCopies = floodReportSource.ContactRecords
-                            .Where(contact => !string.IsNullOrWhiteSpace(contact.ContactUserId))
-                            .SelectMany(contact => contact.SubscribeRecords)
-                            .Where(subscription => subscription.IsRecordOwner == false)
-                            .Take(2)
-                            .ToArray();
-
-            if (carbonCopies.Length > 0)
+            InvestigationRequestNotification notification = new()
             {
-                // TODO - Do we need to send carbon copies here?
-                //await govNotifyEmailSender.SendInvestigationRequestNotificationCarbonCopy(
-                //    floodReportSource.Reference,
-                //    carbonCopies.Select(cc => cc.EmailAddress).ToArray(),
-                //    floodReportSource.Id,
-                //    floodReportSource.CreatedUtc
-                //);
+                EmailAddress = owner.EmailAddress,
+                FromDevelopment = environment.IsDevelopment(),
+                DisplayName = owner.ContactName,
+                InvestigationUrl = investigationUrl,
+                RecordReference = floodReportSource.Reference,
+                ReportDate = floodReportSource.CreatedUtc.GdsReadable(),
+            };
 
-            }
+            GovNotifyMessage govNotifyMessage = new()
+            {
+                MessageType = nameof(InvestigationRequestNotification),
+                Message = JsonSerializer.Serialize(notification, _jsonOptions),
+                Status = MessageStatus.Pending,
+            };
 
+            context.GovNotifyMessages.Add(govNotifyMessage);
+
+            // TODO - Do we need to send carbon copies here?
+            //var carbonCopies = floodReportSource.ContactRecords
+            //                .Where(contact => !string.IsNullOrWhiteSpace(contact.ContactUserId))
+            //                .SelectMany(contact => contact.SubscribeRecords)
+            //                .Where(subscription => !subscription.IsRecordOwner)
+            //                .Take(2)
+            //                .ToArray();
+
+            //if (carbonCopies.Length > 0)
+            //{
+            //    await govNotifyEmailSender.SendInvestigationRequestNotificationCarbonCopy(
+            //        floodReportSource.Reference,
+            //        carbonCopies.Select(cc => cc.EmailAddress).ToArray(),
+            //        floodReportSource.Id,
+            //        floodReportSource.CreatedUtc
+            //    );
+            //}
         }
+
+        await context.SaveChangesAsync(ct);
+   
 
         logger.LogInformation("Updated flood report source for reference {Reference}", reference);
         return Result<FloodReportSource?>.Success(floodReportSource);

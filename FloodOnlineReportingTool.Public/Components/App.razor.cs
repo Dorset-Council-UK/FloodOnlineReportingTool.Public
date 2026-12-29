@@ -19,10 +19,6 @@ public partial class App(IOptions<GISOptions> _options)
 
     protected override void OnInitialized()
     {
-        var pathBase = _gisOptions.PathBase;
-        if (pathBase != null)
-        {
-            _pathBase = $"/{pathBase}/";
-        }
+        _pathBase = string.IsNullOrWhiteSpace(_gisOptions.PathBase) ? "/" : $"/{_gisOptions.PathBase}/";
     }
 }

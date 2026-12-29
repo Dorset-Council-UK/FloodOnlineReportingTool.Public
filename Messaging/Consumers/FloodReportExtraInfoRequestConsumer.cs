@@ -3,19 +3,25 @@ using FloodOnlineReportingTool.Contracts;
 using FloodOnlineReportingTool.Contracts.Shared;
 using FloodOnlineReportingTool.Contracts.Topics;
 using FloodOnlineReportingTool.Database.Repositories;
+using Messaging.Options;
+using Microsoft.Extensions.Options;
 using System.Text.Json;
 
 namespace Messaging.Consumers;
 
 public sealed class FloodReportExtraInfoRequestConsumer(
     ILogger<FloodReportExtraInfoRequestConsumer> logger,
-    IConfiguration configuration,
-    IServiceScopeFactory scopeFactory
+    IServiceScopeFactory scopeFactory,
+    IOptions<MessagingOptions> messagingOptions,
+    IOptions<PublicOptions> publicOptions
 ) : IInboxConsumer
 {
+    private readonly MessagingOptions _options = messagingOptions.Value;
+    private readonly PublicOptions _riskOptions = publicOptions.Value;
+
     public string ContractName => nameof(FloodReportExtraInfoRequest);
 
-    public string TopicName => $"{TopicNames.FloodReportExtraInfoRequest}{configuration["Messaging:TopicSuffix"]?.Trim()}";
+    public string TopicName => $"{TopicNames.FloodReportExtraInfoRequest}{_options.TopicSuffix}";
 
     public ServiceBusProcessorOptions ProcessorOptions => new()
     {
@@ -39,10 +45,18 @@ public sealed class FloodReportExtraInfoRequestConsumer(
                 return;
             }
 
+            if (!message.Customer.HasFlag(_riskOptions.Customer))
+            {
+                logger.LogError("Ignoring {Contract} {MessageId} - other customer", ContractName, args.Message.MessageId);
+                await args.CompleteMessageAsync(args.Message, args.CancellationToken);
+                return;
+            }
+
             // InboxWorker and Consumers are singletons, so we have to create a scope to our service
             await using var scope = scopeFactory.CreateAsyncScope();
             IFloodReportSourceRepository floodReportSourceRepository = scope.ServiceProvider.GetRequiredService<IFloodReportSourceRepository>();
-            var result = await floodReportSourceRepository.Update(message.Reference, RecordStatusIds.ActionNeeded, args.CancellationToken);
+            Uri investigationUrl = new(_options.BaseUrl, relativeUri: $"floodreport/investigation/{message.Reference}");
+            var result = await floodReportSourceRepository.Update(message.Reference, RecordStatusIds.ActionNeeded, investigationUrl, args.CancellationToken);
 
             if (!result.IsSuccess)
             {

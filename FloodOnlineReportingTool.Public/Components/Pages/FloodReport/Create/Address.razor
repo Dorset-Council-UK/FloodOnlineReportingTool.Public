@@ -15,9 +15,24 @@
     @if (!_isSearching && _addresses.Count == 0 && Model.IsAddress)
     {
         <p class="govuk-error-message">
-            <span class="govuk-visually-hidden">Error:</span> 
-            <span>No addresses were found, please check the postcode and search again</span>
+            <span class="govuk-visually-hidden">Error:</span>
+            @if (_hasUnknownAuthorityAddresses)
+            {
+                <span>Addresses were found, but their reporting area could not be confirmed. Please try again or contact us.</span>
+            }
+            else if (_hasOutOfRangeAddresses)
+            {
+                <span>Addresses were found, but they are outside the area covered by this service.</span>
+            }
+            else
+            {
+                <span>No addresses were found, please check the postcode and search again</span>
+            }
         </p>
+    }
+    else if (!_isSearching && _addresses.Count > 0 && (_hasOutOfRangeAddresses || _hasUnknownAuthorityAddresses))
+    {
+        <p class="govuk-hint">Some addresses are not shown because they are outside the area covered by this service or their reporting area could not be confirmed.</p>
     }
 
     <GdsFormGroup Show="_addresses.Count > 0">

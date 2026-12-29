@@ -1,12 +1,14 @@
 using FloodOnlineReportingTool.Database.Models.Contact.Subscribe;
 using FloodOnlineReportingTool.Database.Repositories;
-using FloodOnlineReportingTool.Database.Services;
+using FloodOnlineReportingTool.GovNotify.Models;
+using FloodOnlineReportingTool.GovNotify.Services;
 using FloodOnlineReportingTool.Public.Models.FloodReport.Contact.Subscribe;
 using FloodOnlineReportingTool.Public.Models.Order;
 using FloodOnlineReportingTool.Public.Services;
 using GdsBlazorComponents;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
+using System.Globalization;
 using System.Security.Cryptography;
 
 namespace FloodOnlineReportingTool.Public.Components.Pages.FloodReport.Contacts.Subscribe;
@@ -14,10 +16,11 @@ namespace FloodOnlineReportingTool.Public.Components.Pages.FloodReport.Contacts.
 public partial class Verify(
     ILogger<Verify> logger,
     ISubscribeRecordRepository subscribeRecordRepository,
-    IGovNotifyEmailSender govNotifyEmailSender,
     SessionStateService scopedSessionStorage,
     NavigationManager navigationManager,
-    SubscriptionInvitationService invitationService
+    SubscriptionInvitationService invitationService,
+    IGovNotifyClient govNotifyClient,
+    IHostEnvironment environment
 ) : IPageOrder, IAsyncDisposable
 {
     // Private Fields
@@ -183,13 +186,15 @@ public partial class Verify(
         try
         {
             logger.LogInformation("Sending email verification notification");
-            var sentNotification = await govNotifyEmailSender.SendEmailVerificationNotification(
-                returnedSubscription.EmailAddress,
-                returnedSubscription.ContactName,
-                returnedSubscription.VerificationCode,
-                expiry
-            );
-            isResent = true;
+            EmailVerificationNotification notification = new()
+            {
+                EmailAddress = returnedSubscription.EmailAddress,
+                FromDevelopment = environment.IsDevelopment(),
+                ContactDisplayName = returnedSubscription.ContactName,
+                VerifyCode = returnedSubscription.VerificationCode?.ToString(CultureInfo.CurrentCulture) ?? "",
+            };
+            var responseId = await govNotifyClient.SendEmailVerificationNotification(notification);
+            isResent = responseId != null;
         }
         catch (Exception ex)
         {

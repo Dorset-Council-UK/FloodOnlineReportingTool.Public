@@ -1,4 +1,5 @@
-﻿@page "/floodreport/investigation/{FloodReportSourceId:guid}"
+﻿@page "/floodreport/investigation/{FloodReportSourceId:guid?}"
+@page "/floodreport/investigation/{FloodReportSourceReference?}"
 @using Microsoft.AspNetCore.Components.Authorization
 
 <PageTitle>@Title</PageTitle>
@@ -12,31 +13,37 @@
         <AccessDenied />
     </NotAuthorized>
     <Authorized>
-        @if (!_hasFloodReportSource)
+        @if (_isLoading)
         {
-            <GdsWarning Text="We cannot find your flood report." />
+            <GdsSpinner Show ShowMessage Message="Loading..." />
         }
         else
         {
-            if (_hasInvestigation)
+            if (_resolvedFloodReportSourceId is null || _resolvedFloodReportSourceId == Guid.Empty)
+            {
+                <GdsWarning Text="Missing flood report source ID or reference." />
+                <p>Open the flood report again using the link you received or find it in your account.</p>
+            }
+            else if (!_hasFloodReportSource)
+            {
+                <GdsWarning Text="We cannot find your flood report." />
+            }
+            else if (_hasInvestigation)
             {
                 <GdsWarning Text="An investigation has already been completed for this flood report." />
                 <p>Investigation created @_investigationCreatedUtc.GdsReadable()</p>
                 <p>You can manage your flood report on the <GdsLink Href="@FloodReportPages.Overview.Url">@FloodReportPages.Overview.Title</GdsLink> page.</p>
             }
+            else if (!_hasInvestigationStarted)
+            {
+                <GdsWarning Text="There is not currently an ongoing investigation for this flood report." />
+            }
             else
             {
-                if (!_hasInvestigationStarted)
-                {
-                    <GdsWarning Text="There is not currently an ongoing investigation for this flood report." />
-                }
-                else
-                {
-                    <p>There is currently an ongoing investigation.</p>
-                    <p>We need some more information from you to help us complete the investigation.</p>
+                <p>There is currently an ongoing investigation.</p>
+                <p>We need some more information from you to help us complete the investigation.</p>
 
-                    <GdsStartButton Href="@InvestigationPages.FirstPage.Url" />
-                }
+                <GdsStartButton Href="@InvestigationPages.FirstPage.Url" />
             }
         }
     </Authorized>

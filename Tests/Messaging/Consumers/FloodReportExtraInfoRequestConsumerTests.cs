@@ -1,15 +1,16 @@
 ﻿using Azure.Messaging.ServiceBus;
 using FloodOnlineReportingTool.Contracts;
+using FloodOnlineReportingTool.Contracts.Shared;
 using FloodOnlineReportingTool.Contracts.Topics;
 using FloodOnlineReportingTool.Database.Models.Flood;
 using FloodOnlineReportingTool.Database.Models.ResultModels;
 using FloodOnlineReportingTool.Database.Repositories;
 using Messaging.Consumers;
-using Microsoft.Extensions.Configuration;
+using Messaging.Options;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using NSubstitute;
-using System.Runtime;
 using System.Text.Json;
 
 namespace Tests.Messaging.Consumers;
@@ -17,13 +18,11 @@ namespace Tests.Messaging.Consumers;
 public class FloodReportExtraInfoRequestConsumerTests
 {
     private readonly ILogger<FloodReportExtraInfoRequestConsumer> _logger;
-    private readonly IConfiguration _configuration;
     private readonly IServiceScopeFactory _serviceScopeFactory;
 
     public FloodReportExtraInfoRequestConsumerTests()
     {
         _logger = Substitute.For<ILogger<FloodReportExtraInfoRequestConsumer>>();
-        _configuration = Substitute.For<IConfiguration>();
         _serviceScopeFactory = Substitute.For<IServiceScopeFactory>();
     }
 
@@ -36,7 +35,7 @@ public class FloodReportExtraInfoRequestConsumerTests
         };
         var floodReportSourceRepository = Substitute.For<IFloodReportSourceRepository>();
         floodReportSourceRepository
-            .Update(Arg.Any<string>(), Arg.Any<Guid>(), TestContext.Current.CancellationToken)
+            .Update(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<Uri?>(), TestContext.Current.CancellationToken)
             .Returns(Task.FromResult(new Result<FloodReportSource?>(IsSuccess: true, Value: floodReportSource, [])));
 
         var serviceProvider = Substitute.For<IServiceProvider>();
@@ -62,7 +61,9 @@ public class FloodReportExtraInfoRequestConsumerTests
     public Task ContractName_Returns_FloodReportExtraInfoRequestContract_Name()
     {
         // Arrange
-        var consumer = new FloodReportExtraInfoRequestConsumer(_logger, _configuration, _serviceScopeFactory);
+        var messagingOptions = Substitute.For<IOptions<MessagingOptions>>();
+        var publicOptions = Substitute.For<IOptions<PublicOptions>>();
+        var consumer = new FloodReportExtraInfoRequestConsumer(_logger, _serviceScopeFactory, messagingOptions, publicOptions);
 
         // Act
         var contractName = consumer.ContractName;
@@ -82,8 +83,14 @@ public class FloodReportExtraInfoRequestConsumerTests
     public Task TopicName_Returns_ExpectedTopicName_ForConfiguredSuffix(string? suffix, string expectedTopicName)
     {
         // Arrange
-        _configuration["Messaging:TopicSuffix"].Returns(suffix);
-        var consumer = new FloodReportExtraInfoRequestConsumer(_logger, _configuration, _serviceScopeFactory);
+        var messagingOptions = Options.Create(new MessagingOptions
+        {
+            SubscriptionName = "test-subscription",
+            BaseUrl = new Uri("https://localhost/"),
+            TopicSuffix = suffix?.Trim(),
+        });
+        var publicOptions = Substitute.For<IOptions<PublicOptions>>();
+        var consumer = new FloodReportExtraInfoRequestConsumer(_logger, _serviceScopeFactory, messagingOptions, publicOptions);
 
         // Act
         var topicName = consumer.TopicName;
@@ -97,7 +104,9 @@ public class FloodReportExtraInfoRequestConsumerTests
     public async Task HandleMessage_DeadLetter_WhenJsonDeserializationNull()
     {
         // Arrange
-        var consumer = new FloodReportExtraInfoRequestConsumer(_logger, _configuration, _serviceScopeFactory);
+        var messagingOptions = Substitute.For<IOptions<MessagingOptions>>();
+        var publicOptions = Substitute.For<IOptions<PublicOptions>>();
+        var consumer = new FloodReportExtraInfoRequestConsumer(_logger, _serviceScopeFactory, messagingOptions, publicOptions);
 
         var message = ServiceBusModelFactory.ServiceBusReceivedMessage(body: BinaryData.FromString("null"));
         var args = Substitute.For<ProcessMessageEventArgs>(message, Substitute.For<ServiceBusReceiver>(), TestContext.Current.CancellationToken);
@@ -116,7 +125,9 @@ public class FloodReportExtraInfoRequestConsumerTests
     public async Task HandleMessage_DeadLetter_WhenJsonDeserializationThrows()
     {
         // Arrange
-        var consumer = new FloodReportExtraInfoRequestConsumer(_logger, _configuration, _serviceScopeFactory);
+        var messagingOptions = Substitute.For<IOptions<MessagingOptions>>();
+        var publicOptions = Substitute.For<IOptions<PublicOptions>>();
+        var consumer = new FloodReportExtraInfoRequestConsumer(_logger, _serviceScopeFactory, messagingOptions, publicOptions);
 
         var message = ServiceBusModelFactory.ServiceBusReceivedMessage(body: null);
         var args = Substitute.For<ProcessMessageEventArgs>(message, Substitute.For<ServiceBusReceiver>(), TestContext.Current.CancellationToken);
@@ -136,9 +147,14 @@ public class FloodReportExtraInfoRequestConsumerTests
     {
         // Arrange
         SetupServiceScopeFactory(throwError: true);
-        var consumer = new FloodReportExtraInfoRequestConsumer(_logger, _configuration, _serviceScopeFactory);
+        var messagingOptions = Substitute.For<IOptions<MessagingOptions>>();
+        var publicOptions = Options.Create(new PublicOptions
+        {
+            Customer = Customer.EnvironmentAgency
+        });
+        var consumer = new FloodReportExtraInfoRequestConsumer(_logger, _serviceScopeFactory, messagingOptions, publicOptions);
 
-        var floodReportExtraInfoRequest = new FloodReportExtraInfoRequest("REF-123", DateTimeOffset.UtcNow);
+        var floodReportExtraInfoRequest = new FloodReportExtraInfoRequest("REF-123", DateTimeOffset.UtcNow, publicOptions.Value.Customer);
         var message = ServiceBusModelFactory.ServiceBusReceivedMessage(body: BinaryData.FromObjectAsJson(floodReportExtraInfoRequest, JsonSerializerOptions.Web));
         var args = Substitute.For<ProcessMessageEventArgs>(message, Substitute.For<ServiceBusReceiver>(), TestContext.Current.CancellationToken);
         args.DeadLetterMessageAsync(default, default, default, TestContext.Current.CancellationToken).ReturnsForAnyArgs(Task.CompletedTask);
@@ -157,9 +173,18 @@ public class FloodReportExtraInfoRequestConsumerTests
     {
         // Arrange
         SetupServiceScopeFactory();
-        var consumer = new FloodReportExtraInfoRequestConsumer(_logger, _configuration, _serviceScopeFactory);
+        var messagingOptions = Options.Create(new MessagingOptions
+        {
+            SubscriptionName = "test-subscription",
+            BaseUrl = new Uri("https://localhost/"),
+        });
+        var publicOptions = Options.Create(new PublicOptions
+        {
+            Customer = Customer.EnvironmentAgency
+        });
+        var consumer = new FloodReportExtraInfoRequestConsumer(_logger, _serviceScopeFactory, messagingOptions, publicOptions);
 
-        var floodReportExtraInfoRequest = new FloodReportExtraInfoRequest("REF-123", DateTimeOffset.UtcNow);
+        var floodReportExtraInfoRequest = new FloodReportExtraInfoRequest("REF-123", DateTimeOffset.UtcNow, Customer.EnvironmentAgency);
         var message = ServiceBusModelFactory.ServiceBusReceivedMessage(body: BinaryData.FromObjectAsJson(floodReportExtraInfoRequest, JsonSerializerOptions.Web));
         var args = Substitute.For<ProcessMessageEventArgs>(message, Substitute.For<ServiceBusReceiver>(), TestContext.Current.CancellationToken);
         args.CompleteMessageAsync(default, TestContext.Current.CancellationToken).ReturnsForAnyArgs(Task.CompletedTask);

@@ -15,6 +15,7 @@
     <Build Project="false" />
   </Project>
   <Project Path="FloodOnlineReportingTool.Public/FloodOnlineReportingTool.Public.csproj" />
+  <Project Path="GovNotify/GovNotify.csproj" />
   <Project Path="Messaging/Messaging.csproj">
     <Build Solution="Debug|x64" Project="false" />
     <Build Solution="Debug|x86" Project="false" />
