@@ -90,6 +90,12 @@ public interface ISubscribeRecordRepository
     Task<bool> CancelInvitation(Guid subscribeRecordId, Guid contactRecordId, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Removes an expired invitation if it still belongs to the report owner and its expiry has not changed.
+    /// </summary>
+    Task<bool> DeleteExpiredInvitation(Guid subscribeRecordId, Guid contactRecordId, Guid floodReportSourceId,
+        string userId, DateTimeOffset expiry, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Accepts or declines an unexpired additional-contact invitation, consuming its verification code.
     /// </summary>
     Task<bool> RespondToInvitation(Guid subscribeRecordId, int verificationCode, bool accept, CancellationToken cancellationToken);
