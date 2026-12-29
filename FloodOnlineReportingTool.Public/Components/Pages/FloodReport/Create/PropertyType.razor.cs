@@ -189,33 +189,23 @@ public partial class PropertyType(
         return new();
     }
 
-    /// <summary>
-    /// Work out the property type. The priority is as follows: previously stored value, primary classification, 'other'.
-    /// </summary>
-    private Guid? GetPropertyType(ExtraData createExtraData)
+    internal static Guid? GetPropertyType(ExtraData createExtraData)
     {
-        // previously stored value
-        if (createExtraData.PropertyType != null)
+        if (createExtraData.PropertyType is not null)
         {
             return createExtraData.PropertyType;
         }
 
-        // Use the primary classification to find the flood impact
-        if (createExtraData.PrimaryClassification != null)
+        var classifications = new[] { createExtraData.PrimaryClassification, createExtraData.SecondaryClassification };
+        var isResidential = classifications.Any(classification => classification?.Contains("Residential", StringComparison.OrdinalIgnoreCase) == true);
+        var isCommercial = classifications.Any(classification => classification?.Contains("Commercial", StringComparison.OrdinalIgnoreCase) == true);
+
+        return (isResidential, isCommercial) switch
         {
-            Guid? propertyType = _propertyTypes
-                .Where(o => o.TypeName != null && o.TypeName.Equals(createExtraData.PrimaryClassification, StringComparison.CurrentCultureIgnoreCase))
-                .Select(o => o.Id)
-                .FirstOrDefault();
-            if (propertyType != null)
-            {
-                return propertyType.Value;
-            }
-
-            // didn't find a match, so return the 'other' property type
-            return FloodImpactIds.PropertyTypeOther;
-        }
-
-        return null;
+            (true, true) => null,
+            (true, false) => FloodImpactIds.Residential,
+            (false, true) => FloodImpactIds.Commercial,
+            _ => FloodImpactIds.PropertyTypeOther,
+        };
     }
 }

@@ -1,0 +1,19 @@
+.responsible-organisations {
+    background-color: var(--dorset-colour-footer);
+    padding: 0 15px;
+}
+
+.responsible-organisation-name,
+.responsible-organisation-description {
+    color: var(--govuk-frontend-color-white);
+}
+
+@media (min-width: 40.0625em) {
+    .responsible-organisations {
+        background: linear-gradient(to right, var(--dorset-colour-footer) 25%, transparent 25%);
+    }
+
+    .responsible-organisation-description {
+        color: inherit;
+    }
+}

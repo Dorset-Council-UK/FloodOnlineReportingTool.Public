@@ -1,6 +1,10 @@
 $dorset-colour-header: #09476d;
 $dorset-colour-footer: #2e3136;
 
+:root {
+    --dorset-colour-footer: #{$dorset-colour-footer};
+}
+
 // Adjustments for Dorset Council
 body {
     display: flex;
