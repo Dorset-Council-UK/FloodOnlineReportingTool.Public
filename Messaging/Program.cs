@@ -15,6 +15,7 @@ builder.AddKeyVaults();
 
 builder.AddServiceDefaults();
 builder.AddMessagingOptions();
+builder.AddPublicOptions();
 
 // Services
 builder.Services

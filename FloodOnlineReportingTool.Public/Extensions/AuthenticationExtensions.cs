@@ -128,6 +128,13 @@ internal static class AuthenticationExtensions
             .WithSummary("Signs the user into the application")
             .AllowAnonymous();
 
+        // map legacy SWIM login
+        app.MapGet("Login", AccountEndpoints.LegacyLogin)
+            .WithTags("Account")
+            .WithDisplayName("Log in (legacy)")
+            .WithSummary("Signs the user into the application (legacy)")
+            .AllowAnonymous();
+
         app.MapGet("account/step-up", AccountEndpoints.StepUp)
             .WithTags("Account")
             .WithDisplayName("Verify your identity")

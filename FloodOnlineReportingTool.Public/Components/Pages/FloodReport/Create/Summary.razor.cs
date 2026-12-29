@@ -5,12 +5,14 @@ using FloodOnlineReportingTool.Database.Repositories;
 using FloodOnlineReportingTool.Public.Models;
 using FloodOnlineReportingTool.Public.Models.FloodReport.Create;
 using FloodOnlineReportingTool.Public.Models.Order;
+using FloodOnlineReportingTool.Public.Options;
 using FloodOnlineReportingTool.Public.Services;
 using FluentValidation;
 using FluentValidation.Results;
 using GdsBlazorComponents;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Server.ProtectedBrowserStorage;
+using Microsoft.Extensions.Options;
 using System.Globalization;
 
 namespace FloodOnlineReportingTool.Public.Components.Pages.FloodReport.Create;
@@ -22,6 +24,7 @@ public partial class Summary(
     IValidator<EligibilityCheckDto> validator,
     ProtectedSessionStorage protectedSessionStorage,
     SessionStateService scopedSessionStorage,
+    IOptions<PublicOptions> options,
     NavigationManager navigationManager
 ) : IAsyncDisposable
 {
@@ -149,7 +152,7 @@ public partial class Summary(
     {
         // Create a new flood report source
         var viewUri = navigationManager.ToAbsoluteUri($"{FloodReportPages.Details.Url}/");
-        var createFloodReportSource = await floodReportSourceRepository.Create(dto, viewUri, _cts.Token);
+        var createFloodReportSource = await floodReportSourceRepository.Create(dto, viewUri, options.Value.Customer, _cts.Token);
 
         if (!createFloodReportSource.IsSuccess)
         {

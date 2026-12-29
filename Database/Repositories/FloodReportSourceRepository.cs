@@ -301,7 +301,7 @@ public class FloodReportSourceRepository(
         return floodReportSourceId;
     }
 
-    public async Task<Result<FloodReportSource>> Create(EligibilityCheckDto dto, Uri viewUriBase, CancellationToken ct)
+    public async Task<Result<FloodReportSource>> Create(EligibilityCheckDto dto, Uri viewUriBase, Customer customer, CancellationToken ct)
     {
         logger.LogInformation("Creating a new flood report source with eligibility check.");
 
@@ -337,7 +337,8 @@ public class FloodReportSourceRepository(
                 .SelectMany(c => c.SubscribeRecords)
                 .Select(s => s.ContactType)
                 .Distinct(),
-            ]
+            ],
+            customer
         );
         OutboxMessage outboxMessage = new()
         {
@@ -362,7 +363,7 @@ public class FloodReportSourceRepository(
         }
     }
 
-    public async Task<Result<FloodReportSource?>> Update(Guid eligibilityCheckId, EligibilityCheckDto dto, Guid status, Uri viewUriBase, CancellationToken ct)
+    public async Task<Result<FloodReportSource?>> Update(Guid eligibilityCheckId, EligibilityCheckDto dto, Guid status, Uri viewUriBase, Customer customer, CancellationToken ct)
     {
         await using var context = await contextFactory.CreateDbContextAsync(ct);
 
@@ -394,7 +395,8 @@ public class FloodReportSourceRepository(
             status,
             EligibilityCheckRecord: null, // Temporary: this is going to be removed
             ActionStatusUpdates: [], // Temporary: this is going to be removed or changed
-            Id: floodReportSource.Id
+            Id: floodReportSource.Id,
+            customer
         );
         OutboxMessage outboxMessage = new()
         {
@@ -412,7 +414,7 @@ public class FloodReportSourceRepository(
         return Result<FloodReportSource?>.Success(floodReportSource);
     }
 
-    public async Task<Result<FloodReportSource?>> Update(string userId, Guid eligibilityCheckId, EligibilityCheckDto dto, Guid status, Uri viewUriBase, CancellationToken ct)
+    public async Task<Result<FloodReportSource?>> Update(string userId, Guid eligibilityCheckId, EligibilityCheckDto dto, Guid status, Uri viewUriBase, Customer customer, CancellationToken ct)
     {
         await using var context = await contextFactory.CreateDbContextAsync(ct);
 
@@ -446,7 +448,8 @@ public class FloodReportSourceRepository(
             status,
             EligibilityCheckRecord: null, // Temporary: this is going to be removed
             ActionStatusUpdates: [], // Temporary: this is going to be removed or changed
-            Id: floodReportSource.Id
+            Id: floodReportSource.Id,
+            customer
         );
         OutboxMessage outboxMessage = new()
         {

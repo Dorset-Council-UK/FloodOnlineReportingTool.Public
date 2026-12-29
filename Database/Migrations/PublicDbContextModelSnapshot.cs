@@ -16,7 +16,7 @@ partial class PublicDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261216174545_GovNotifyOutbox";
+    public override string LastMigrationId => "20261223121053_CorrectBcpCouncilResponsibility";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -2294,7 +2294,7 @@ partial class PublicDbContextModelSnapshot : ModelSnapshot
                     },
                     new
                     {
-                        OrganisationId = new Guid("018fe5b2-0400-7281-b27e-87ba8cbbec3a"),
+                        OrganisationId = new Guid("d57001c9-8ce2-43e4-9f11-d412baa46097"),
                         AdminUnitId = 175926,
                         Description = "Unitary Authority",
                         LookupDate = new DateOnly(2024, 6, 24),
@@ -2302,7 +2302,7 @@ partial class PublicDbContextModelSnapshot : ModelSnapshot
                     },
                     new
                     {
-                        OrganisationId = new Guid("018fe5b3-d8c0-7bc1-95fa-7dcc50ee866d"),
+                        OrganisationId = new Guid("018fe5b2-ee60-7347-aa68-16b8f528dab0"),
                         AdminUnitId = 175988,
                         Description = "Unitary Authority",
                         LookupDate = new DateOnly(2024, 6, 24),
@@ -2310,7 +2310,7 @@ partial class PublicDbContextModelSnapshot : ModelSnapshot
                     },
                     new
                     {
-                        OrganisationId = new Guid("018fe5b3-d8c0-7bc1-95fa-7dcc50ee866d"),
+                        OrganisationId = new Guid("018fe5b2-ee60-7347-aa68-16b8f528dab0"),
                         AdminUnitId = 175926,
                         Description = "Unitary Authority",
                         LookupDate = new DateOnly(2024, 6, 24),
@@ -2363,6 +2363,46 @@ partial class PublicDbContextModelSnapshot : ModelSnapshot
                         Description = "Unitary Authority",
                         LookupDate = new DateOnly(2024, 6, 24),
                         Name = "Cornwall"
+                    },
+                    new
+                    {
+                        OrganisationId = new Guid("ce829110-0a94-441e-864f-b682aaa5abeb"),
+                        AdminUnitId = 20616,
+                        Description = "County",
+                        LookupDate = new DateOnly(2024, 6, 24),
+                        Name = "Gloucestershire"
+                    },
+                    new
+                    {
+                        OrganisationId = new Guid("538c697b-9ae3-42b9-b7a8-b107dc2af4e8"),
+                        AdminUnitId = 20616,
+                        Description = "County",
+                        LookupDate = new DateOnly(2024, 6, 24),
+                        Name = "Gloucestershire"
+                    },
+                    new
+                    {
+                        OrganisationId = new Guid("49cba01a-77c4-4071-a1dd-c25d55712fe1"),
+                        AdminUnitId = 20616,
+                        Description = "County",
+                        LookupDate = new DateOnly(2024, 6, 24),
+                        Name = "Gloucestershire"
+                    },
+                    new
+                    {
+                        OrganisationId = new Guid("9913b37e-bfff-48ed-8b76-761d2f050f4c"),
+                        AdminUnitId = 25559,
+                        Description = "Unitary Authority",
+                        LookupDate = new DateOnly(2024, 6, 24),
+                        Name = "South Gloucestershire"
+                    },
+                    new
+                    {
+                        OrganisationId = new Guid("018fe5b2-ee60-7347-aa68-16b8f528dab0"),
+                        AdminUnitId = 25559,
+                        Description = "Unitary Authority",
+                        LookupDate = new DateOnly(2024, 6, 24),
+                        Name = "South Gloucestershire"
                     });
             });
 
@@ -2418,7 +2458,7 @@ partial class PublicDbContextModelSnapshot : ModelSnapshot
                     new
                     {
                         Id = new Guid("018fe5b2-0400-7281-b27e-87ba8cbbec3a"),
-                        DataProtectionStatement = "<p>Dorset County Council is defined as a Lead Local Flood Authority under the Flood and Water Management Act of 2010. We collect data via FORT to inform our Section 19 flood reports and as a starting point for detailed flood investigations and property level grants and protection schemes.</p><p>We may download and keep a copy of personal data submitted via the FORT website to use within our standard working practices.This data will only be used for the management of particular flood reports and personal data will be removed from the systems once there is no longer a need to contact you regarding your submission and once you agree that you no longer wish to provide updates to the record.</p>",
+                        DataProtectionStatement = "<p>Dorset Council is defined as a Lead Local Flood Authority under the Flood and Water Management Act of 2010. We collect data via FORT to inform our Section 19 flood reports and as a starting point for detailed flood investigations and property level grants and protection schemes.</p><p>We may download and keep a copy of personal data submitted via the FORT website to use within our standard working practices.This data will only be used for the management of particular flood reports and personal data will be removed from the systems once there is no longer a need to contact you regarding your submission and once you agree that you no longer wish to provide updates to the record.</p>",
                         Description = "Dorset Council is the Lead Local Flood Authority and we are consulted in relation to planning applications and other statutory duties relating to flooding. We also undertaken Section 19 flood investigations where a flood incident meets our significance criteria.",
                         EmergencyPlanning = "Notification sent to the emergency planners who will endeavour to review the record within 2 hours.",
                         FloodAuthorityId = new Guid("018fd119-7e60-7384-bb2b-c157b8b576c6"),
@@ -2448,6 +2488,72 @@ partial class PublicDbContextModelSnapshot : ModelSnapshot
                         Logo = "https://assets.publishing.service.gov.uk/government/uploads/system/uploads/organisation/logo/199/environment-agency-logo-480w.png",
                         Name = "Environment Agency (Devon & Cornwall)",
                         Website = "https://www.gov.uk/government/organisations/environment-agency"
+                    },
+                    new
+                    {
+                        Id = new Guid("d57001c9-8ce2-43e4-9f11-d412baa46097"),
+                        DataProtectionStatement = "<p>BCP Council is defined as a Lead Local Flood Authority under the Flood and Water Management Act of 2010. We collect data via FORT to inform our Section 19 flood reports and as a starting point for detailed flood investigations and property level grants and protection schemes.</p><p>We may download and keep a copy of personal data submitted via the FORT website to use within our standard working practices. This data will only be used for the management of particular flood reports and personal data will be removed from the systems once there is no longer a need to contact you regarding your submission and once you agree that you no longer wish to provide updates to the record.</p>",
+                        Description = "BCP Council is the Lead Local Flood Authority and we are consulted in relation to planning applications and other statutory duties relating to flooding. We also undertaken Section 19 flood investigations where a flood incident meets our significance criteria.",
+                        FloodAuthorityId = new Guid("018fd119-7e60-7384-bb2b-c157b8b576c6"),
+                        LastUpdatedUtc = new DateTimeOffset(new DateTime(2026, 12, 23, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                        Logo = "https://gistaticprod.blob.core.windows.net/static/logos/bcp/bcp_council_square.svg",
+                        Name = "BCP Council",
+                        SubmissionReply = "<p>The BCP Council flood risk team will be notified of your flood report and will review it in line with their prioritisation criteria.</p><p>The FORT system provides a convenient single location to notify multiple organisations of property level flooding as there is no single body responsible for <a href=\"http://www.local.gov.uk/local-flood-risk-management/-/journal_content/56/10180/3572186/ARTICLE\" target=\"_blank\">managing flood risk in the UK</a>.The FORT system aims to ensure that reports of flooding are passed on to the correct organisation(s).</p><p>The management of any further actions will be from the organisation(s) receiving the record. It is important to realise that each recipient will apply their own plans and policies to the records received and prioritise reports accordingly. You may not receive a response and your record will not trigger any emergency action(s). The level of feedback added to your record, by partner organisations using the FORT system, shall again depend upon their own policies.</p>",
+                        Website = "https://www.bcpcouncil.gov.uk/"
+                    },
+                    new
+                    {
+                        Id = new Guid("ce829110-0a94-441e-864f-b682aaa5abeb"),
+                        DataProtectionStatement = "<p>Gloucestershire County Council is defined as a Lead Local Flood Authority under the Flood and Water Management Act of 2010. We collect data via FORT to inform our Section 19 flood reports and as a starting point for detailed flood investigations and property level grants and protection schemes.</p><p>We may download and keep a copy of personal data submitted via the FORT website to use within our standard working practices. This data will only be used for the management of particular flood reports and personal data will be removed from the systems once there is no longer a need to contact you regarding your submission and once you agree that you no longer wish to provide updates to the record.</p>",
+                        Description = "Gloucestershire County Council is the Lead Local Flood Authority and we are consulted in relation to planning applications and other statutory duties relating to flooding. We also undertaken Section 19 flood investigations where a flood incident meets our significance criteria.",
+                        FloodAuthorityId = new Guid("018fd119-7e60-7384-bb2b-c157b8b576c6"),
+                        LastUpdatedUtc = new DateTimeOffset(new DateTime(2026, 12, 23, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                        Logo = "https://www.gloucestershire.gov.uk/media/k1sfyzdi/gcc-logo-clipped.svg?v=1db1fd528182e10",
+                        Name = "Gloucestershire County Council",
+                        SubmissionReply = "<p>The Gloucestershire County Council flood risk team will be notified of your flood report and will review it in line with their prioritisation criteria.</p><p>The FORT system provides a convenient single location to notify multiple organisations of property level flooding as there is no single body responsible for <a href=\"http://www.local.gov.uk/local-flood-risk-management/-/journal_content/56/10180/3572186/ARTICLE\" target=\"_blank\">managing flood risk in the UK</a>.The FORT system aims to ensure that reports of flooding are passed on to the correct organisation(s).</p><p>The management of any further actions will be from the organisation(s) receiving the record. It is important to realise that each recipient will apply their own plans and policies to the records received and prioritise reports accordingly. You may not receive a response and your record will not trigger any emergency action(s). The level of feedback added to your record, by partner organisations using FORT, shall again depend upon their own policies.</p>",
+                        Website = "https://www.gloucestershire.gov.uk/"
+                    },
+                    new
+                    {
+                        Id = new Guid("49cba01a-77c4-4071-a1dd-c25d55712fe1"),
+                        Description = "The Environment Agency is a Risk Authority and we are consulted in relation to planning applications and other statutory duties relating to flooding from main rivers and the sea.",
+                        FloodAuthorityId = new Guid("018fd118-9400-76d5-a61a-9ff695c06588"),
+                        LastUpdatedUtc = new DateTimeOffset(new DateTime(2026, 12, 23, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                        Logo = "https://assets.publishing.service.gov.uk/government/uploads/system/uploads/organisation/logo/199/environment-agency-logo-480w.png",
+                        Name = "Environment Agency (West Midlands)",
+                        Website = "https://www.gov.uk/government/organisations/environment-agency"
+                    },
+                    new
+                    {
+                        Id = new Guid("538c697b-9ae3-42b9-b7a8-b107dc2af4e8"),
+                        Description = "The Environment Agency is a Risk Authority and we are consulted in relation to planning applications and other statutory duties relating to flooding from main rivers and the sea.",
+                        FloodAuthorityId = new Guid("018fd118-9400-76d5-a61a-9ff695c06588"),
+                        LastUpdatedUtc = new DateTimeOffset(new DateTime(2026, 12, 23, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                        Logo = "https://assets.publishing.service.gov.uk/government/uploads/system/uploads/organisation/logo/199/environment-agency-logo-480w.png",
+                        Name = "Environment Agency (Thames Area)",
+                        Website = "https://www.gov.uk/government/organisations/environment-agency"
+                    },
+                    new
+                    {
+                        Id = new Guid("b85b8e15-ccca-4ca5-81a9-7185f75919a5"),
+                        Description = "The Environment Agency is a Risk Authority and we are consulted in relation to planning applications and other statutory duties relating to flooding from main rivers and the sea.",
+                        FloodAuthorityId = new Guid("018fd118-9400-76d5-a61a-9ff695c06588"),
+                        LastUpdatedUtc = new DateTimeOffset(new DateTime(2026, 12, 23, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                        Logo = "https://assets.publishing.service.gov.uk/government/uploads/system/uploads/organisation/logo/199/environment-agency-logo-480w.png",
+                        Name = "Environment Agency (Solent and South Downs)",
+                        Website = "https://www.gov.uk/government/organisations/environment-agency"
+                    },
+                    new
+                    {
+                        Id = new Guid("9913b37e-bfff-48ed-8b76-761d2f050f4c"),
+                        DataProtectionStatement = "<p>South Gloucestershire Council is defined as a Lead Local Flood Authority under the Flood and Water Management Act of 2010. We collect data via FORT to inform our Section 19 flood reports and as a starting point for detailed flood investigations and property level grants and protection schemes.</p><p>We may download and keep a copy of personal data submitted via the FORT website to use within our standard working practices. This data will only be used for the management of particular flood reports and personal data will be removed from the systems once there is no longer a need to contact you regarding your submission and once you agree that you no longer wish to provide updates to the record.</p>",
+                        Description = "South Gloucestershire Council is the Lead Local Flood Authority and we are consulted in relation to planning applications and other statutory duties relating to flooding. We also undertaken Section 19 flood investigations where a flood incident meets our significance criteria.",
+                        FloodAuthorityId = new Guid("018fd119-7e60-7384-bb2b-c157b8b576c6"),
+                        LastUpdatedUtc = new DateTimeOffset(new DateTime(2026, 12, 23, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                        Logo = "https://www.southglos.gov.uk/themes/custom/lgd/logo.svg",
+                        Name = "South Gloucestershire Council",
+                        SubmissionReply = "<p>The South Gloucestershire Council flood risk team will be notified of your flood report and will review it in line with their prioritisation criteria.</p><p>The FORT system provides a convenient single location to notify multiple organisations of property level flooding as there is no single body responsible for <a href=\"http://www.local.gov.uk/local-flood-risk-management/-/journal_content/56/10180/3572186/ARTICLE\" target=\"_blank\">managing flood risk in the UK</a>.The FORT system aims to ensure that reports of flooding are passed on to the correct organisation(s).</p><p>The management of any further actions will be from the organisation(s) receiving the record. It is important to realise that each recipient will apply their own plans and policies to the records received and prioritise reports accordingly. You may not receive a response and your record will not trigger any emergency action(s). The level of feedback added to your record, by partner organisations using FORT, shall again depend upon their own policies.</p>",
+                        Website = "https://www.southglos.gov.uk/"
                     });
             });
 

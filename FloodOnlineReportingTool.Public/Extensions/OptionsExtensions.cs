@@ -6,15 +6,52 @@ namespace Microsoft.AspNetCore.Builder;
 
 internal static class OptionsExtensions
 {
-    public static GISOptions AddGISOptions(this IHostApplicationBuilder builder)
+    public static string? AddGISOptions(this IHostApplicationBuilder builder)
     {
-        var options = builder.AddOptions_Required<GISOptions>(GISOptions.SectionName);
+        var section = builder.Configuration.GetRequiredSection(GISOptions.SectionName);
+
+        // Ensure that the BaseUrl ends with a single slash
+        string? configuredBaseUrl = section.GetValue<string>("BaseUrl");
+        string baseUrl = string.IsNullOrWhiteSpace(configuredBaseUrl)
+            ? string.Empty
+            : $"{configuredBaseUrl.Trim().TrimEnd('/')}/";
+
+        // Remove all / and \ characters from the start and end of the path base option
+        string? pathBase = section.GetValue<string>("PathBase")?.Trim().Trim('/', '\\') ?? null;
+
+        // create a URI with the base and path
+        string url = string.IsNullOrWhiteSpace(pathBase) ? baseUrl : $"{baseUrl}{pathBase}/";
+        Uri uri = Uri.TryCreate(url, UriKind.Absolute, out Uri? result) ? result : new Uri(string.Empty, UriKind.Relative);
+
         builder.Services.AddOptions<GISOptions>()
-            .Validate(gis => gis.BaseUrl is { IsAbsoluteUri: true } url
-                && url.Scheme == Uri.UriSchemeHttps && url.PathAndQuery == "/" && url.Fragment == "",
-                "GIS:BaseUrl must be an HTTPS host URL without a path, query string or fragment.")
+            .Configure(options =>
+            {
+                options.ApiKey = section.GetValue<string>("ApiKey") ?? string.Empty;
+                options.PathBase = pathBase;
+                options.BaseUrl = uri;
+                options.AddressSearchUrl = section.GetValue<Uri>("AddressSearchUrl") ?? new Uri(string.Empty, UriKind.Relative);
+                options.NearestAddressesUrl = section.GetValue<Uri>("NearestAddressesUrl") ?? new Uri(string.Empty, UriKind.Relative);
+                options.AccessTokenIssueDurationMonths = section.GetValue<int?>("AccessTokenIssueDurationMonths") ?? 6;
+                options.OSApiKey = section.GetValue<string>("OSApiKey") ?? string.Empty;
+                options.OSLicenceNumber = section.GetValue<string>("OSLicenceNumber");
+                options.DataRetentionYears = section.GetValue<int?>("DataRetentionYears") ?? 7;
+                options.WebStatisticsProviderName = section.GetValue<string>("WebStatisticsProviderName") ?? "Microsoft Application Insights";
+                options.WebStatisticsProviderUrl = section.GetValue<Uri>("WebStatisticsProviderUrl") ?? new Uri("https://azure.microsoft.com/en-us/products/monitor");
+            })
+            .Validate(options => !string.IsNullOrWhiteSpace(options.ApiKey), $"'{section.Key}:ApiKey' is required.")
+            .Validate(options => options.BaseUrl is { IsAbsoluteUri: true } uri &&
+                uri.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) &&
+                string.IsNullOrWhiteSpace(uri.Query) &&
+                string.IsNullOrWhiteSpace(uri.Fragment),
+                failureMessage: $"'{section.Key}:BaseUrl' must be an absolute HTTPS URL.")
+            .Validate(options => options.AddressSearchUrl is { IsAbsoluteUri: true } uri && uri.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase),
+                failureMessage: $"'{section.Key}:AddressSearchUrl' must be an absolute HTTPS URL.")
+            .Validate(options => options.NearestAddressesUrl is { IsAbsoluteUri: true } uri && uri.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase),
+                failureMessage: $"'{section.Key}:NearestAddressesUrl' must be an absolute HTTPS URL.")
+            .Validate(options => !string.IsNullOrWhiteSpace(options.OSApiKey), $"'{section.Key}:OSApiKey' is required.")
             .ValidateOnStart();
-        return options;
+
+        return pathBase;
     }
 
     public static T? AddOptions_Optional<T>(

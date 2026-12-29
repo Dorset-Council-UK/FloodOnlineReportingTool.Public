@@ -1,5 +1,8 @@
-﻿@using Microsoft.AspNetCore.Components.Authorization
+﻿@using FloodOnlineReportingTool.Public.Options
+@using Microsoft.AspNetCore.Components.Authorization
 @using Microsoft.AspNetCore.Components.Sections
+@using Microsoft.Extensions.Options
+@inject IOptions<BrandingOptions> BrandingOptions
 @inherits LayoutComponentBase
 
 <GdsHeader ServiceName="Flood Reporting" ServiceUrl="@GeneralPages.Home.Url" LogoUrl="@Assets["images/logos/logo.webp"]">
@@ -28,8 +31,16 @@
     else
     {
         // Show appropriate banner (or none) in production environment
-        <GdsPhaseBanner Phase="GdsPhaseBanner.Phases.Alpha" FeedbackLink="_feedbackUri" />
+        <GdsPhaseBanner Phase="GdsPhaseBanner.Phases.New" FeedbackLink="_feedbackUri" />
     }
+
+    @* TODO: Remove this banner when the data has been uploaded (January 2027) *@
+    <GdsNotificationBanner NotificationType="GdsNotificationBanner.NotificationTypeOption.info"
+                           BannerHeadingLevel="2"
+                           BannerTitle="Important">
+        <div>You might not be able to view past flood reports until January 2027.</div>
+    </GdsNotificationBanner>
+
     <SectionOutlet SectionName="Layout.GdsBreadcrumbs" />
 
     <GdsMainWrapper AdditionalCssClasses="govuk-body" id="main-content" role="main">
@@ -61,12 +72,12 @@
                 </li>
             </ul>
 
-            <GdsLink Href="https://www.dorsetcouncil.gov.uk" AdditionalCssClasses="govuk-link govuk-link-image" title="Go to Dorset Council">
-                <img src="@Assets["images/footer-x2.webp"]" alt="Dorset Council logo" width="188" height="80">
+            <GdsLink Href="@BrandingOptions.Value.LogoHref" AdditionalCssClasses="govuk-link govuk-link-image" title="@($"Go to {_organisationName}")">
+                <img src="@_footerLogoUrl" alt="@($"{_organisationName} logo")" height="80">
             </GdsLink>
         </div>
         <div class="govuk-footer__meta-item">
-            <div>Copyright &copy; @(DateTimeOffset.UtcNow.Year) Dorset Council</div>
+            <div>Copyright &copy; @(DateTimeOffset.UtcNow.Year) @_organisationName</div>
         </div>
     </Meta>
 </GdsFooter>
@@ -79,6 +90,17 @@
     private NavigationManager Navigation { get; set; } = default!;
 
     private readonly Uri _feedbackUri = new("https://dorset-self.achieveservice.com/service/flood-reporting-tool-feedback");
+
+    private string _organisationName => BrandingOptions.Value.OrganisationName;
+
+    private string _footerLogoUrl
+    {
+        get
+        {
+            var logoUrl = BrandingOptions.Value.LogoUrl;
+            return Uri.TryCreate(logoUrl, UriKind.Absolute, out _) ? logoUrl : Assets[logoUrl];
+        }
+    }
 
     private Task OnSignOutClickedAsync()
     {
