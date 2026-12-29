@@ -33,9 +33,7 @@
     <Folder Include="PageObjects\FloodReport\Media\" />
     <Folder Include="TestData\" />
     <Folder Include="Tests\Account\" />
-    <Folder Include="Tests\FloodReport\" />
 	<Folder Include="Tests\FloodReport\Contacts\Subscribe\" />
-	<Folder Include="Tests\FloodReport\Create\" />
 	<Folder Include="Tests\FloodReport\Investigation\" />
 	<Folder Include="Tests\FloodReport\Media\" />
 	<Folder Include="Tests\FloodReport\Overview\" />
