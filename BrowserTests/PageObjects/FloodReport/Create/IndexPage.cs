@@ -12,8 +12,6 @@ public sealed class IndexPage
     private readonly ILocator _isAddressYesRadioButton;
     private readonly ILocator _isAddressNoRadioButton;
 
-    // TODO: Add locators
-
     public IndexPage(IPage page)
     {
         _page = page;
