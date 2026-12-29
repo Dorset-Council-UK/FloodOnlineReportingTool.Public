@@ -39,18 +39,26 @@
     @if (Model.ResponsibleOrganisations.Count > 0)
     {
         <GdsHeading Level="2">Information sharing</GdsHeading>
-        <p>Details of this report will be shared with the following flood risk organisations.</p>
-        @foreach (var org in Model.ResponsibleOrganisations)
-        {
-            <GdsGridRow AdditionalCssClasses="govuk-!-margin-top-3">
-                <GdsGridColumn Width="GdsGridColumnWidth.OneQuarter">
-                    <a href="@org.Website" target="_blank">
-                        <img src="@org.Logo" alt="Visit the @org.Name website" class="govuk-!-width-full">
-                    </a>
-                </GdsGridColumn>
-                <GdsGridColumn Width="GdsGridColumnWidth.ThreeQuarters">@org.Description</GdsGridColumn>
-            </GdsGridRow>
-        }
+        <p>We will share your report with the relevant organisations listed below. Depending on your answers to the next questions, this may include some or all of them.</p>
+        <div class="responsible-organisations govuk-!-margin-bottom-6">
+            @foreach (var org in Model.ResponsibleOrganisations)
+            {
+                <GdsGridRow>
+                    <GdsGridColumn Width="GdsGridColumnWidth.OneQuarter" AdditionalCssClasses="govuk-!-padding-top-3 govuk-!-padding-bottom-3">
+                        <p class="responsible-organisation-name govuk-body govuk-!-font-weight-bold govuk-!-margin-bottom-2">
+                            @org.Name
+                        </p>
+
+                        <GdsLink Href="@org.Website.AbsoluteUri" target="_blank" rel="noreferrer noopener">
+                            <img src="@org.Logo" alt="Visit @org.Name website (opens in new tab)" class="govuk-!-width-full">
+                        </GdsLink>
+                    </GdsGridColumn>
+                    <GdsGridColumn Width="GdsGridColumnWidth.ThreeQuarters" AdditionalCssClasses="govuk-!-padding-top-3 govuk-!-padding-bottom-3">
+                        <div class="responsible-organisation-description">@org.Description</div>
+                    </GdsGridColumn>
+                </GdsGridRow>
+            }
+        </div>
     }
 
     @if (!_isLoading)
