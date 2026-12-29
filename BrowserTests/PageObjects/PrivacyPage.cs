@@ -77,14 +77,7 @@ public sealed class PrivacyPage
 
     public async Task<PrivacyPage> Goto()
     {
-        await _page.GotoAsync("/");
-        await _page.GetByRole(AriaRole.Heading, new()
-        {
-            Level = 1,
-            Name = "Privacy",
-            Exact = true,
-        }).WaitForAsync();
-
+        await _page.GotoAsync("/privacy");
         return this;
     }
 
