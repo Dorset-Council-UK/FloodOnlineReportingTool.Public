@@ -11,7 +11,7 @@ public sealed class IndexPage
     private readonly ILocator _isAddressErrorMessage;
     private readonly ILocator _isAddressYesRadioButton;
     private readonly ILocator _isAddressNoRadioButton;
-    private readonly ILocator _submitButton;
+    private readonly ILocator _continueButton;
 
     public IndexPage(IPage page)
     {
@@ -22,7 +22,7 @@ public sealed class IndexPage
         _isAddressErrorMessage = _isAddressFieldset.Locator(".govuk-error-message[id='Model.IsAddress-error']");
         _isAddressYesRadioButton = _isAddressFieldset.GetByRole(AriaRole.Radio, new() { Name = "Yes" });
         _isAddressNoRadioButton = _isAddressFieldset.GetByRole(AriaRole.Radio, new() { Name = "No" });
-        _submitButton = _page.GetByRole(AriaRole.Button, new() { Name = "Continue" });
+        _continueButton = _page.GetByRole(AriaRole.Button, new() { Name = "Continue" });
     }
 
     public async Task Goto(bool fromSummary = false)
@@ -38,5 +38,5 @@ public sealed class IndexPage
     public ILocator IsAddressErrorMessage => _isAddressErrorMessage;
     public ILocator IsAddressYesRadioButton => _isAddressYesRadioButton;
     public ILocator IsAddressNoRadioButton => _isAddressNoRadioButton;
-    public ILocator SubmitButton => _submitButton;
+    public ILocator ContinueButton => _continueButton;
 }
