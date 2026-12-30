@@ -309,6 +309,22 @@ public class SubscribeRecordRepository(
         return affected == 1;
     }
 
+    public async Task<bool> DeleteExpiredInvitation(Guid subscribeRecordId, Guid contactRecordId, Guid floodReportSourceId,
+        string userId, DateTimeOffset expiry, CancellationToken cancellationToken)
+    {
+        await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
+        var now = DateTimeOffset.UtcNow;
+        var affected = await context.ContactSubscribeRecords
+            .Where(subscription => subscription.Id == subscribeRecordId && subscription.ContactRecordId == contactRecordId &&
+                !subscription.IsRecordOwner && !subscription.IsEmailVerified &&
+                subscription.VerificationExpiryUtc == expiry && subscription.VerificationExpiryUtc <= now &&
+                subscription.ContactRecord != null && subscription.ContactRecord.ContactUserId == userId &&
+                subscription.ContactRecord.FloodReportSources.Any(report => report.Id == floodReportSourceId) &&
+                subscription.ContactRecord.SubscribeRecords.Any(owner => owner.IsRecordOwner))
+            .ExecuteDeleteAsync(cancellationToken);
+        return affected == 1;
+    }
+
     public async Task<bool> RespondToInvitation(Guid subscribeRecordId, int verificationCode, bool accept, CancellationToken cancellationToken)
     {
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);

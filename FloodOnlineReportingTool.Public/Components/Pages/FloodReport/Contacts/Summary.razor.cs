@@ -38,7 +38,9 @@ public partial class Summary(
     private Guid _floodReportSourceId = Guid.Empty;
     private bool _isLoading = true;
     private bool _isAdminView;
+    private bool _hasExpiredInvitations;
     private string? _invitationError;
+    private readonly List<string> _expiredContactNames = [];
     private ContactModel? _reportOwnerContact;
     private IReadOnlyCollection<ContactModel> _contactModels = [];
     private int _numberOfUnusedRecordTypes;
@@ -163,11 +165,34 @@ public partial class Summary(
             return;
         }
 
+        var ownerContact = allContactRecords.First(contact => contact.SubscribeRecords.Any(subscription =>
+            SubscriptionAccess.IsOwnContact(user, contact, subscription)));
+        var now = DateTimeOffset.UtcNow;
+        var expiredInvitations = ownerContact.SubscribeRecords
+            .Where(subscription => !subscription.IsRecordOwner && !subscription.IsEmailVerified &&
+                subscription.VerificationExpiryUtc is DateTimeOffset expiry && expiry <= now)
+            .ToArray();
+        var hasMfa = MfaAccess.HasMfa(user);
+        _hasExpiredInvitations = expiredInvitations.Length > 0 && !hasMfa;
+        if (hasMfa && expiredInvitations.Length > 0)
+        {
+            foreach (var invitation in expiredInvitations)
+            {
+                if (await subscribeRecordRepository.DeleteExpiredInvitation(invitation.Id, ownerContact.Id,
+                    _floodReportSourceId, user.UserId!, invitation.VerificationExpiryUtc!.Value, _cts.Token))
+                {
+                    _expiredContactNames.Add(invitation.ContactName);
+                }
+            }
+
+            allContactRecords = await contactRepository.GetContactsByReport(_floodReportSourceId, _cts.Token);
+        }
+
         var additionalContacts = allContactRecords.SelectMany(contact => contact.SubscribeRecords)
             .Where(subscription => !subscription.IsRecordOwner).ToArray();
         _additionalContactCount = additionalContacts.Length;
         _numberOfUnusedRecordTypes = await contactRepository.CountUnusedRecordTypes(_floodReportSourceId, _cts.Token);
-        _contactModels = MfaAccess.HasMfa(user)
+        _contactModels = hasMfa
             ? [.. additionalContacts.Select(subscription => subscription.ToContactModel())]
             : [];
     }
