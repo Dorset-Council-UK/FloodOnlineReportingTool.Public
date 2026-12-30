@@ -25,9 +25,11 @@ public sealed class IndexPage
         _submitButton = _page.GetByRole(AriaRole.Button, new() { Name = "Continue" });
     }
 
-    public async Task Goto()
+    public async Task Goto(bool fromSummary = false)
     {
-        await _page.GotoAsync("/floodreport/create");
+        await _page.GotoAsync(fromSummary
+            ? "/floodreport/create?fromSummary=true"
+            : "/floodreport/create");
     }
 
     public ILocator BackLink => _backLink;
