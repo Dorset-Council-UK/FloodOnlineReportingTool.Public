@@ -46,17 +46,14 @@ async function copyFaviconsDirectory(sourceDirectory: string, destinationDirecto
 			const newFilename = basename(relativePath, ".template.json");
 			const to = resolve(destinationDirectory, newFilename);
 
-            // Transform template
+			// Transform template
 			const appSettings = await getAppSettings();
-			const pathBase = appSettings?.GIS?.PathBase || undefined;
-			if (pathBase) {
-				const templateContent = await Bun.file(filePath).text();
-				const transformed = templateContent.replace(/__MANIFEST_PATH_BASE__/g, pathBase);
-				await Bun.write(to, transformed);
-			} else {
-                console.error("Error: PathBase not found in app settings, cannot transform site.webmanifest.template.json.");
-				await Bun.write(to, Bun.file(filePath));
-			}
+			const templateContent = await Bun.file(filePath).text();
+			const pathBase = (appSettings?.GIS?.PathBase ?? "").trim().replaceAll("/", "").replaceAll("\\", "");
+			const transformed = templateContent
+				.replaceAll("/__MANIFEST_PATH_BASE__/", () => pathBase ? `/${pathBase}/` : "/")
+				.replaceAll("/__MANIFEST_PATH_BASE__", () => pathBase ? `/${pathBase}` : "/");
+			await Bun.write(to, transformed);
 		} else {
 			const to = resolve(destinationDirectory, relativePath);
 			await Bun.write(to, Bun.file(filePath));
