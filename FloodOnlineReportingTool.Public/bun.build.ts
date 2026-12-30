@@ -49,7 +49,7 @@ async function copyFaviconsDirectory(sourceDirectory: string, destinationDirecto
 			// Transform template
 			const appSettings = await getAppSettings();
 			const templateContent = await Bun.file(filePath).text();
-			const pathBase = (appSettings?.GIS?.PathBase ?? "").trim();
+			const pathBase = (appSettings?.GIS?.PathBase ?? "").trim().replaceAll("/", "").replaceAll("\\", "");
 			const transformed = templateContent
 				.replaceAll("/__MANIFEST_PATH_BASE__/", () => pathBase ? `/${pathBase}/` : "/")
 				.replaceAll("/__MANIFEST_PATH_BASE__", () => pathBase ? `/${pathBase}` : "/");
