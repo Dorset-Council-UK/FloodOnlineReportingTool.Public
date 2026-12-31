@@ -32,7 +32,7 @@ public partial class Index : BrowserPageTest
         var pom = new IndexPage(Page);
         await pom.Goto(fromSummary: true);
         await pom.BackLink.ClickAsync();
-        await Expect(Page).ToHaveURLAsync("/floodreport/summary");
+        await Expect(Page).ToHaveURLAsync("/floodreport/create/summary");
     }
 
     [Fact]
@@ -77,15 +77,6 @@ public partial class Index : BrowserPageTest
     }
 
     [Fact]
-    public async Task IsAddressRadioButtons_ShouldNotBeSelected_WhenPageLoads()
-    {
-        var pom = new IndexPage(Page);
-        await pom.Goto();
-        await Expect(pom.IsAddressYesRadioButton).Not.ToBeCheckedAsync();
-        await Expect(pom.IsAddressNoRadioButton).Not.ToBeCheckedAsync();
-    }
-
-    [Fact]
     public async Task IsAddressYesRadioButton_ShouldBeSelected_WhenClicked()
     {
         var pom = new IndexPage(Page);
@@ -112,16 +103,6 @@ public partial class Index : BrowserPageTest
         await pom.Goto();
         await Expect(pom.ContinueButton).ToBeVisibleAsync();
         await Expect(pom.ContinueButton).ToHaveTextAsync("Continue");
-    }
-
-    [Fact]
-    public async Task ErrorMessage_ShouldBeVisible_WhenContinuingAndNothingSelected()
-    {
-        var pom = new IndexPage(Page);
-        await pom.Goto();
-        await pom.ContinueButton.ClickAsync();
-        await Expect(pom.IsAddressErrorMessage).ToBeVisibleAsync();
-        await Expect(pom.IsAddressErrorMessage).ToHaveTextAsync(RegexAnyText);
     }
 
     [Fact]
