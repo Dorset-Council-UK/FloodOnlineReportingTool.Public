@@ -7,23 +7,23 @@ public sealed class IndexPage
     private readonly IPage _page;
 
     public ILocator BackLink { get; }
+    public ILocator ContinueButton { get; }
     public ILocator IsAddressFieldset { get; }
     public ILocator IsAddressHint { get; }
     public ILocator IsAddressErrorMessage { get; }
     public ILocator IsAddressYesRadioButton { get; }
     public ILocator IsAddressNoRadioButton { get; }
-    public ILocator ContinueButton { get; }
 
     public IndexPage(IPage page)
     {
         _page = page;
-        BackLink = page.GetByRole(AriaRole.Link, new() { Name = "Back" });
-        IsAddressFieldset = _page.GetByRole(AriaRole.Group, new() { Name = "Are you reporting an address or property?" });
-        IsAddressHint = IsAddressFieldset.Locator(".govuk-hint[id='Model.IsAddress-hint']");
+        BackLink = page.GetByRole(AriaRole.Link, new() { Name = "Back", Exact = true });
+        ContinueButton = page.GetByRole(AriaRole.Button, new() { Name = "Continue" });
+        IsAddressFieldset = page.GetByRole(AriaRole.Group, new() { Name = "Are you reporting an address or property?" });
+        IsAddressHint = IsAddressFieldset.Locator(".govuk-hint[id='IsAddress-hint']");
         IsAddressErrorMessage = IsAddressFieldset.Locator(".govuk-error-message[id='IsAddress-error']");
         IsAddressYesRadioButton = IsAddressFieldset.GetByRole(AriaRole.Radio, new() { Name = "Yes" });
         IsAddressNoRadioButton = IsAddressFieldset.GetByRole(AriaRole.Radio, new() { Name = "No" });
-        ContinueButton = _page.GetByRole(AriaRole.Button, new() { Name = "Continue" });
     }
 
     public async Task Goto(bool fromSummary = false)
