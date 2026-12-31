@@ -1,215 +1,156 @@
-﻿using Microsoft.Playwright.Xunit.v3;
+﻿using FloodOnlineReportingTool.Public.Tests.BrowserTests.PageObjects.FloodReport.Create;
+using System.Text.RegularExpressions;
 using Xunit;
 
 namespace FloodOnlineReportingTool.Public.Tests.BrowserTests.Tests.FloodReport.Create;
 
-public class Index : PageTest
+public partial class Index : BrowserPageTest
 {
+    [GeneratedRegex(@"[a-z]", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 500)]
+    private static partial Regex RegexAnyText { get; }
+
     [Fact]
     public async Task Page_HasTitle()
     {
-        // Arrange
-        var pom = new PageObjects.FloodReport.Create.IndexPage(Page);
+        var pom = new IndexPage(Page);
         await pom.Goto();
-        // Act
-        var title = await Page.TitleAsync();
-        // Assert
-        Assert.Equal("Affected property or location", title);
+        await Expect(Page).ToHaveTitleAsync("Affected property or location");
     }
 
     [Fact]
     public async Task BackLink_ShouldNavigateToHomePage_WhenNotFromSummary()
     {
-        // Arrange
-        var pom = new PageObjects.FloodReport.Create.IndexPage(Page);
+        var pom = new IndexPage(Page);
         await pom.Goto();
-        // Act
         await pom.BackLink.ClickAsync();
-        // Assert
         await Expect(Page).ToHaveURLAsync("/floodreport");
     }
 
     [Fact]
     public async Task BackLink_ShouldNavigateToSummaryPage_WhenFromSummary()
     {
-        // Arrange
-        var pom = new PageObjects.FloodReport.Create.IndexPage(Page);
+        var pom = new IndexPage(Page);
         await pom.Goto(fromSummary: true);
-        // Act
         await pom.BackLink.ClickAsync();
-        // Assert
         await Expect(Page).ToHaveURLAsync("/floodreport/summary");
     }
 
     [Fact]
     public async Task IsAddressFieldset_ShouldBeVisible()
     {
-        // Arrange
-        var pom = new PageObjects.FloodReport.Create.IndexPage(Page);
+        var pom = new IndexPage(Page);
         await pom.Goto();
-        // Act
-        var isAddressFieldsetVisible = await pom.IsAddressFieldset.IsVisibleAsync();
-        // Assert
-        Assert.True(isAddressFieldsetVisible);
+        await Expect(pom.IsAddressFieldset).ToBeVisibleAsync();
     }
 
     [Fact]
     public async Task IsAddressHint_ShouldBeVisible()
     {
-        // Arrange
-        var pom = new PageObjects.FloodReport.Create.IndexPage(Page);
+        var pom = new IndexPage(Page);
         await pom.Goto();
-        // Act
-        var isAddressHintVisible = await pom.IsAddressHint.IsVisibleAsync();
-        var hintText = await pom.IsAddressHint.InnerTextAsync();
-        // Assert
-        Assert.True(isAddressHintVisible);
-        Assert.True(hintText.Length > 0);
+        await Expect(pom.IsAddressHint).ToBeVisibleAsync();
+        await Expect(pom.IsAddressHint).ToHaveTextAsync(RegexAnyText);
     }
 
     [Fact]
     public async Task IsAddressErrorMessage_ShouldNotBeVisible()
     {
-        // Arrange
-        var pom = new PageObjects.FloodReport.Create.IndexPage(Page);
+        var pom = new IndexPage(Page);
         await pom.Goto();
-        // Act
-        var isAddressErrorMessageVisible = await pom.IsAddressErrorMessage.IsVisibleAsync();
-        // Assert
-        Assert.False(isAddressErrorMessageVisible);
+        await Expect(pom.IsAddressErrorMessage).Not.ToBeVisibleAsync();
     }
 
     [Fact]
     public async Task IsAddressYesRadioButton_ShouldBeVisible()
     {
-        // Arrange
-        var pom = new PageObjects.FloodReport.Create.IndexPage(Page);
+        var pom = new IndexPage(Page);
         await pom.Goto();
-        // Act
-        var isAddressYesRadioButtonVisible = await pom.IsAddressYesRadioButton.IsVisibleAsync();
-        // Assert
-        Assert.True(isAddressYesRadioButtonVisible);
+        await Expect(pom.IsAddressYesRadioButton).ToBeVisibleAsync();
     }
 
     [Fact]
     public async Task IsAddressNoRadioButton_ShouldBeVisible()
     {
-        // Arrange
-        var pom = new PageObjects.FloodReport.Create.IndexPage(Page);
+        var pom = new IndexPage(Page);
         await pom.Goto();
-        // Act
-        var isAddressNoRadioButtonVisible = await pom.IsAddressNoRadioButton.IsVisibleAsync();
-        // Assert
-        Assert.True(isAddressNoRadioButtonVisible);
+        await Expect(pom.IsAddressNoRadioButton).ToBeVisibleAsync();
     }
 
     [Fact]
     public async Task IsAddressRadioButtons_ShouldNotBeSelected_WhenPageLoads()
     {
-        // Arrange
-        var pom = new PageObjects.FloodReport.Create.IndexPage(Page);
+        var pom = new IndexPage(Page);
         await pom.Goto();
-        // Act
-        var isAddressYesRadioButtonChecked = await pom.IsAddressYesRadioButton.IsCheckedAsync();
-        var isAddressNoRadioButtonChecked = await pom.IsAddressNoRadioButton.IsCheckedAsync();
-        // Assert
-        Assert.False(isAddressYesRadioButtonChecked);
-        Assert.False(isAddressNoRadioButtonChecked);
+        await Expect(pom.IsAddressYesRadioButton).Not.ToBeCheckedAsync();
+        await Expect(pom.IsAddressNoRadioButton).Not.ToBeCheckedAsync();
     }
 
     [Fact]
     public async Task IsAddressYesRadioButton_ShouldBeSelected_WhenClicked()
     {
-        // Arrange
-        var pom = new PageObjects.FloodReport.Create.IndexPage(Page);
+        var pom = new IndexPage(Page);
         await pom.Goto();
-        // Act
         await pom.IsAddressYesRadioButton.ClickAsync();
-        var isAddressYesRadioButtonChecked = await pom.IsAddressYesRadioButton.IsCheckedAsync();
-        var isAddressNoRadioButtonChecked = await pom.IsAddressNoRadioButton.IsCheckedAsync();
-        // Assert
-        Assert.True(isAddressYesRadioButtonChecked);
-        Assert.False(isAddressNoRadioButtonChecked);
+        await Expect(pom.IsAddressYesRadioButton).ToBeCheckedAsync();
+        await Expect(pom.IsAddressNoRadioButton).Not.ToBeCheckedAsync();
     }
 
     [Fact]
     public async Task IsAddressNoRadioButton_ShouldBeSelected_WhenClicked()
     {
-        // Arrange
-        var pom = new PageObjects.FloodReport.Create.IndexPage(Page);
+        var pom = new IndexPage(Page);
         await pom.Goto();
-        // Act
         await pom.IsAddressNoRadioButton.ClickAsync();
-        var isAddressYesRadioButtonChecked = await pom.IsAddressYesRadioButton.IsCheckedAsync();
-        var isAddressNoRadioButtonChecked = await pom.IsAddressNoRadioButton.IsCheckedAsync();
-        // Assert
-        Assert.False(isAddressYesRadioButtonChecked);
-        Assert.True(isAddressNoRadioButtonChecked);
+        await Expect(pom.IsAddressYesRadioButton).Not.ToBeCheckedAsync();
+        await Expect(pom.IsAddressNoRadioButton).ToBeCheckedAsync();
     }
 
     [Fact]
     public async Task ContinueButton_ShouldBeVisible()
     {
-        // Arrange
-        var pom = new PageObjects.FloodReport.Create.IndexPage(Page);
+        var pom = new IndexPage(Page);
         await pom.Goto();
-        // Act
-        var continueButtonVisible = await pom.ContinueButton.IsVisibleAsync();
-        // Assert
-        Assert.True(continueButtonVisible);
+        await Expect(pom.ContinueButton).ToBeVisibleAsync();
+        await Expect(pom.ContinueButton).ToHaveTextAsync("Continue");
     }
 
     [Fact]
     public async Task ErrorMessage_ShouldBeVisible_WhenContinuingAndNothingSelected()
     {
-        // Arrange
-        var pom = new PageObjects.FloodReport.Create.IndexPage(Page);
+        var pom = new IndexPage(Page);
         await pom.Goto();
-        // Act
         await pom.ContinueButton.ClickAsync();
-        var isAddressErrorMessageVisible = await pom.IsAddressErrorMessage.IsVisibleAsync();
-        var errorMessage = await pom.IsAddressErrorMessage.InnerTextAsync();
-        // Assert
-        Assert.True(isAddressErrorMessageVisible);
-        Assert.True(errorMessage.Length > 0);
+        await Expect(pom.IsAddressErrorMessage).ToBeVisibleAsync();
+        await Expect(pom.IsAddressErrorMessage).ToHaveTextAsync(RegexAnyText);
     }
 
     [Fact]
     public async Task Continue_WithPostCodeYes_ShouldGotoPostCodePage()
     {
-        // Arrange
-        var pom = new PageObjects.FloodReport.Create.IndexPage(Page);
+        var pom = new IndexPage(Page);
         await pom.Goto();
-        // Act
         await pom.IsAddressYesRadioButton.ClickAsync();
         await pom.ContinueButton.ClickAsync();
-        // Assert
         await Expect(Page).ToHaveURLAsync("/floodreport/create/postcode");
     }
 
     [Fact]
     public async Task Continue_WithPostCodeNo_ShouldGotoLocationPage()
     {
-        // Arrange
-        var pom = new PageObjects.FloodReport.Create.IndexPage(Page);
+        var pom = new IndexPage(Page);
         await pom.Goto();
-        // Act
         await pom.IsAddressNoRadioButton.ClickAsync();
         await pom.ContinueButton.ClickAsync();
-        // Assert
         await Expect(Page).ToHaveURLAsync("/floodreport/create/location");
     }
 
     [Fact]
     public async Task Continue_FromSummary_ShouldGotoSummaryPage()
     {
-        // Arrange
-        var pom = new PageObjects.FloodReport.Create.IndexPage(Page);
+        var pom = new IndexPage(Page);
         await pom.Goto(fromSummary: true);
-        // Act
         await pom.IsAddressYesRadioButton.ClickAsync();
         await pom.ContinueButton.ClickAsync();
-        // Assert
         await Expect(Page).ToHaveURLAsync("/floodreport/create/summary");
     }
 }
